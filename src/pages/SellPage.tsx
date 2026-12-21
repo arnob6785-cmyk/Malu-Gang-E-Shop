@@ -1,0 +1,382 @@
+import React, { useEffect, useState } from 'react';
+import {
+  addDoc,
+  collection,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  where,
+} from 'firebase/firestore';
+import { MessageCircle, ShieldCheck } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  clampString,
+  formatDate,
+  formatMoney,
+  roundMoney,
+  SELL_STATUS_STYLE,
+  toDate,
+  validateSellRequestInput,
+} from '../lib/validators';
+import { buildWhatsAppLink } from '../lib/whatsapp';
+import {
+  CATEGORY_META,
+  type ListingCategory,
+  type SellRequest,
+  type SellRequestStatus,
+} from '../types';
+
+export function SellPage() {
+  const { user, authReady, settings, signIn, notify } = useApp();
+
+  const [sellerName, setSellerName] = useState('');
+  const [sellerPhone, setSellerPhone] = useState('');
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<ListingCategory>('game_ids');
+  const [game, setGame] = useState('PUBG Mobile');
+  const [askingPrice, setAskingPrice] = useState('');
+  const [accountInfo, setAccountInfo] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [myRequests, setMyRequests] = useState<SellRequest[]>([]);
+  const [loadingMine, setLoadingMine] = useState(false);
+
+  useEffect(() => {
+    if (user?.displayName && !sellerName) setSellerName(user.displayName);
+  }, [user, sellerName]);
+
+  const loadMyRequests = async () => {
+    if (!user) {
+      setMyRequests([]);
+      return;
+    }
+    setLoadingMine(true);
+    try {
+      const q = query(
+        collection(db, 'sellRequests'),
+        where('sellerUid', '==', user.uid),
+        limit(30)
+      );
+      const snap = await getDocs(q);
+      const rows = snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            sellerUid: String(data.sellerUid ?? ''),
+            sellerName: String(data.sellerName ?? ''),
+            sellerPhone: String(data.sellerPhone ?? ''),
+            title: String(data.title ?? ''),
+            category: (data.category as ListingCategory) ?? 'other',
+            game: String(data.game ?? ''),
+            askingPrice: Number(data.askingPrice ?? 0),
+            description: String(data.description ?? ''),
+            accountInfo: String(data.accountInfo ?? ''),
+            status: (data.status as SellRequestStatus) ?? 'pending',
+            adminNote: String(data.adminNote ?? ''),
+            createdAt: toDate(data.createdAt),
+            updatedAt: toDate(data.updatedAt),
+          };
+        })
+        .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+      setMyRequests(rows);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'sellRequests');
+    } finally {
+      setLoadingMine(false);
+    }
+  };
+
+  useEffect(() => {
+    if (authReady && user) {
+      void loadMyRequests();
+    } else if (authReady) {
+      setMyRequests([]);
+    }
+  }, [authReady, user?.uid]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!user) {
+      await signIn();
+      return;
+    }
+
+    if (!user.emailVerified) {
+      setErrorMsg('Please sign in with a verified Google email to submit a listing.');
+      return;
+    }
+
+    const parsedPrice = roundMoney(Number(askingPrice));
+    const validationError = validateSellRequestInput({
+      sellerName,
+      sellerPhone,
+      title,
+      game,
+      askingPrice: parsedPrice,
+      description,
+      accountInfo,
+    });
+    if (validationError) {
+      setErrorMsg(validationError);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await addDoc(collection(db, 'sellRequests'), {
+        sellerUid: user.uid,
+        sellerName: clampString(sellerName, 80),
+        sellerPhone: clampString(sellerPhone, 25),
+        title: clampString(title, 100),
+        category,
+        game: clampString(game, 60),
+        askingPrice: parsedPrice,
+        description: clampString(description, 1200),
+        accountInfo: clampString(accountInfo, 300),
+        status: 'pending',
+        adminNote: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setTitle('');
+      setAskingPrice('');
+      setAccountInfo('');
+      setDescription('');
+      notify('Submission sent to the admin desk for review.', 'success');
+      await loadMyRequests();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'sellRequests');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const sellerWaHref = buildWhatsAppLink(
+    settings.whatsappNumber,
+    `Hello ${settings.storeName}, I want to sell my gaming asset (${CATEGORY_META[category].label}).`
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl px-5 sm:px-8 py-12 lg:py-16">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div className="lg:col-span-5">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F3F4F6] text-balance">
+            Sell your gaming assets
+          </h1>
+          <p className="mt-4 text-sm sm:text-base text-[#9CA3AF] leading-relaxed">
+            List your game IDs, supercars, X-Suits, UC stock, popularity packages, or rare items. Every submission is reviewed in our admin console and published directly to the marketplace upon verification.
+          </p>
+
+          <div className="mt-8 space-y-5 border-t border-white/[0.08] pt-8 text-sm text-[#D1D5DB]">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="h-4 w-4 text-[#D4AF37] mt-0.5 shrink-0" />
+              <p className="leading-relaxed">
+                <strong className="text-[#F3F4F6] font-medium">Never enter passwords.</strong> Submit only public highlights, level, region, and bind type. Handover happens strictly via verified escrow.
+              </p>
+            </div>
+            <div className="pt-2">
+              <a
+                href={sellerWaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#D4AF37] hover:text-[#E5C55B] transition-colors"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Prefer to pitch on WhatsApp?
+              </a>
+            </div>
+          </div>
+
+          {user && (
+            <div className="mt-10 border-t border-white/[0.08] pt-8">
+              <h2 className="font-display text-lg font-semibold text-[#F3F4F6]">
+                Your submissions
+              </h2>
+              {loadingMine ? (
+                <p className="mt-3 text-sm text-[#6B7280]">Loading submissions...</p>
+              ) : myRequests.length === 0 ? (
+                <p className="mt-3 text-sm text-[#6B7280]">
+                  You haven&apos;t submitted any items to sell yet.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-white/[0.07] border border-white/[0.07] rounded-lg bg-[#13151A]">
+                  {myRequests.map((req) => (
+                    <div key={req.id} className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-medium text-[#F3F4F6]">{req.title}</p>
+                          <p className="mt-0.5 text-xs text-[#9CA3AF]">
+                            {CATEGORY_META[req.category].label} · {req.game} · {formatDate(req.createdAt)}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono tabular-nums text-sm text-[#F3F4F6]">
+                            {formatMoney(req.askingPrice, settings.currencySymbol)}
+                          </p>
+                          <p className={`text-xs capitalize ${SELL_STATUS_STYLE[req.status]}`}>
+                            {req.status}
+                          </p>
+                        </div>
+                      </div>
+                      {req.adminNote && (
+                        <p className="mt-2 pt-2 border-t border-white/[0.06] text-xs text-[#9CA3AF]">
+                          Admin note: {req.adminNote}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-7">
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-lg border border-white/[0.08] bg-[#13151A] p-6 sm:p-8 space-y-5"
+          >
+            <h2 className="font-display text-xl font-semibold text-[#F3F4F6] pb-4 border-b border-white/[0.08]">
+              Asset submission form
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-[#9CA3AF] mb-1.5">Your Name</label>
+                <input
+                  type="text"
+                  required
+                  value={sellerName}
+                  onChange={(e) => setSellerName(e.target.value)}
+                  maxLength={80}
+                  placeholder="Full name"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[#9CA3AF] mb-1.5">WhatsApp / Phone</label>
+                <input
+                  type="tel"
+                  required
+                  value={sellerPhone}
+                  onChange={(e) => setSellerPhone(e.target.value)}
+                  maxLength={25}
+                  placeholder="+880 1XXX-XXXXXX"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#9CA3AF] mb-1.5">Item Title</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={100}
+                placeholder="e.g. Level 78 PUBG Account with Pharaoh X-Suit & 12 Max Guns"
+                className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs text-[#9CA3AF] mb-1.5">Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as ListingCategory)}
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-[#D4AF37] cursor-pointer"
+                >
+                  {(Object.keys(CATEGORY_META) as ListingCategory[]).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {CATEGORY_META[cat].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#9CA3AF] mb-1.5">Game</label>
+                <input
+                  type="text"
+                  required
+                  value={game}
+                  onChange={(e) => setGame(e.target.value)}
+                  maxLength={60}
+                  placeholder="PUBG Mobile, Free Fire..."
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#9CA3AF] mb-1.5">
+                  Asking Price ({settings.currencySymbol})
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="0.01"
+                  value={askingPrice}
+                  onChange={(e) => setAskingPrice(e.target.value)}
+                  placeholder="250"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37] font-mono tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#9CA3AF] mb-1.5">
+                Key Details (region, level, skins, bind type — NO passwords)
+              </label>
+              <input
+                type="text"
+                required
+                value={accountInfo}
+                onChange={(e) => setAccountInfo(e.target.value)}
+                maxLength={300}
+                placeholder="e.g. Global region, Level 75, single email bind, 3 supercar skins"
+                className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#9CA3AF] mb-1.5">Full Description</label>
+              <textarea
+                rows={5}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                maxLength={1200}
+                placeholder="List weapons, X-Suits, supercars, UC/gems quantity, popularity rank, and handover flexibility."
+                className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+              />
+            </div>
+
+            {errorMsg && <p className="text-xs text-rose-400">{errorMsg}</p>}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3 text-sm font-semibold text-[#0B0C0F] bg-[#D4AF37] rounded-md hover:bg-[#E5C55B] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {!user
+                ? 'Sign In to Submit Asset'
+                : submitting
+                ? 'Submitting...'
+                : 'Submit for Review'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

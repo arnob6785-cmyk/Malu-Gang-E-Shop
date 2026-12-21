@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront configuration including WhatsApp hotline and currency symbol.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "whatsappNumber": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9]+$" },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "supportEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeName", "tagline", "whatsappNumber", "currencySymbol", "supportEmail", "updatedAt"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Marketplace gaming asset or digital currency pack available for purchase.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["game_ids", "supercars", "xsuits", "uc_gems", "popularity", "other"]
+        },
+        "game": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "price": { "type": "number" },
+        "stock": { "type": "number" },
+        "deliveryTime": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "highlights": { "type": "array", "description": "Up to 8 short highlight strings." },
+        "imageKey": {
+          "type": "string",
+          "enum": ["game_ids", "supercars", "xsuits", "uc_gems", "popularity", "vault"]
+        },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "sold", "archived"] },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "game",
+        "price",
+        "stock",
+        "deliveryTime",
+        "description",
+        "highlights",
+        "imageKey",
+        "imageUrl",
+        "featured",
+        "status",
+        "sellerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Buyer purchase order linked to a marketplace listing. Contains buyer PII.",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "buyerEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "buyerPhone": { "type": "string", "minLength": 6, "maxLength": 25 },
+        "gamePlayerId": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["game_ids", "supercars", "xsuits", "uc_gems", "popularity", "other"]
+        },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["whatsapp_escrow", "bank_transfer", "mobile_wallet", "crypto"]
+        },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "delivered", "cancelled"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "buyerUid",
+        "buyerName",
+        "buyerEmail",
+        "buyerPhone",
+        "gamePlayerId",
+        "listingId",
+        "listingTitle",
+        "category",
+        "quantity",
+        "unitPrice",
+        "totalAmount",
+        "paymentMethod",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SellRequest": {
+      "title": "SellRequest",
+      "description": "Submission from a gamer offering an ID, supercar, X-Suit, currency, or other asset for sale.",
+      "type": "object",
+      "properties": {
+        "sellerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sellerPhone": { "type": "string", "minLength": 6, "maxLength": 25 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["game_ids", "supercars", "xsuits", "uc_gems", "popularity", "other"]
+        },
+        "game": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "askingPrice": { "type": "number" },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "accountInfo": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "listed"]
+        },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sellerUid",
+        "sellerName",
+        "sellerPhone",
+        "title",
+        "category",
+        "game",
+        "askingPrice",
+        "description",
+        "accountInfo",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing contact email and display name.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker document granting admin privileges to a specific Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Singleton public storefront settings document (store)."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Public gaming asset catalog managed by admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII; accessible only to the owning buyer or admin."
+    },
+    "/sellRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SellRequest" },
+      "description": "Player sell submissions containing PII; accessible only to the submitting seller or admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles; no RBAC fields allowed."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin UID registry; read by self/admin, write only by verified admin."
+    }
+  }
+}
