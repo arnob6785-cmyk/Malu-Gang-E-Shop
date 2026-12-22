@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { AuthModal } from './components/AuthModal';
 import { HomePage } from './pages/HomePage';
 import { ShopPage } from './pages/ShopPage';
 import { ProductPage } from './pages/ProductPage';
@@ -23,16 +24,19 @@ function AppShell() {
   };
 
   useEffect(() => {
-    document.title = settings.storeName;
+    document.title = settings.storeName.trim() || 'Gaming Marketplace';
   }, [settings.storeName]);
 
   const floatingWa = buildWhatsAppLink(
     settings.whatsappNumber,
-    `Hello ${settings.storeName}, I need assistance on the marketplace.`
+    `Hello${settings.storeName.trim() ? ` ${settings.storeName}` : ''}, I need assistance on the marketplace.`
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B0C0F] text-[#F3F4F6]">
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-text)' }}
+    >
       <Navbar route={route} onNavigate={navigate} />
 
       <main className="flex-1">
@@ -54,25 +58,28 @@ function AppShell() {
 
       <Footer onNavigate={navigate} />
 
-      {/* Quiet floating WhatsApp button on buyer-facing pages */}
+      {/* Floating WhatsApp button in green */}
       {route.view !== 'admin' && (
         <a
           href={floatingWa}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Chat on WhatsApp"
-          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 h-11 px-4 rounded-md bg-[#13151A] border border-[#D4AF37]/40 text-[#D4AF37] shadow-lg hover:bg-[#181B22] hover:border-[#D4AF37] transition-colors text-xs font-medium"
+          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 h-11 px-4 rounded-md text-[#052E16] font-semibold shadow-lg hover:opacity-90 transition-opacity text-xs"
+          style={{ backgroundColor: 'var(--theme-whatsapp)' }}
         >
           <MessageCircle className="h-4 w-4" />
           <span className="hidden sm:inline">WhatsApp</span>
         </a>
       )}
 
+      <AuthModal />
+
       {/* Toast notification */}
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 left-5 z-50 max-w-sm flex items-center gap-3 px-4 py-3 rounded-md border text-sm shadow-lg ${
+          className={`fixed bottom-20 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-auto z-50 sm:max-w-sm flex items-center justify-between gap-3 px-4 py-3 rounded-md border text-sm shadow-lg ${
             toast.tone === 'success'
               ? 'bg-[#13151A] border-emerald-500/40 text-emerald-300'
               : toast.tone === 'error'

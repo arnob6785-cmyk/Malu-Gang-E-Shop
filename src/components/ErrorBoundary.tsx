@@ -42,7 +42,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
                 this.setState({ hasError: false, message: '' });
                 window.location.reload();
               }}
-              className="px-5 py-2.5 text-sm font-medium bg-[#D4AF37] text-[#0B0C0F] rounded-md hover:bg-[#E5C55B] transition-colors cursor-pointer"
+              className="px-5 py-2.5 text-sm font-medium bg-accent text-[#0B0C0F] rounded-md hover:bg-accent-hover transition-colors cursor-pointer"
             >
               Reload Page
             </button>

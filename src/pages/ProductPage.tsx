@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp, mapListingDoc } from '../context/AppContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { resolveListingImage } from '../lib/images';
+import { MediaGallery } from '../components/MediaGallery';
 import {
   clampString,
   formatMoney,
@@ -47,7 +47,6 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
   const cached = listings.find((l) => l.id === listingId) ?? null;
   const [listing, setListing] = useState<Listing | null>(cached);
   const [loading, setLoading] = useState(!cached);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const [quantity, setQuantity] = useState(1);
   const [buyerName, setBuyerName] = useState('');
@@ -125,7 +124,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
         <button
           type="button"
           onClick={() => onNavigate({ view: 'shop', category: 'all' })}
-          className="mt-6 px-5 py-2.5 text-sm font-semibold text-[#0B0C0F] bg-[#D4AF37] rounded-md cursor-pointer"
+          className="mt-6 px-5 py-2.5 text-sm font-semibold text-[#0B0C0F] bg-accent hover:bg-accent-hover rounded-md cursor-pointer"
         >
           Back to Marketplace
         </button>
@@ -228,21 +227,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left Gallery & Description */}
         <div className="lg:col-span-7 space-y-8">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#13151A]">
-            {!imgFailed ? (
-              <img
-                src={resolveListingImage(listing)}
-                alt={listing.title}
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-[#181B22] p-8">
-                <span className="font-display text-xl text-[#9CA3AF]">{listing.game}</span>
-              </div>
-            )}
-          </div>
+          <MediaGallery listing={listing} />
 
           <div className="border-t border-white/[0.08] pt-8">
             <h2 className="font-display text-xl font-semibold text-[#F3F4F6]">Overview</h2>
@@ -257,7 +242,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
               <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {listing.highlights.map((hl, i) => (
                   <li key={`${hl}-${i}`} className="flex items-start gap-2.5 text-sm text-[#D1D5DB]">
-                    <Check className="h-4 w-4 text-[#D4AF37] mt-0.5 shrink-0" />
+                    <Check className="h-4 w-4 text-accent mt-0.5 shrink-0" />
                     <span>{hl}</span>
                   </li>
                 ))}
@@ -266,16 +251,16 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
           )}
 
           <div className="border-t border-white/[0.08] pt-6 flex items-start gap-3 text-xs text-[#9CA3AF]">
-            <ShieldCheck className="h-4 w-4 text-[#D4AF37] shrink-0 mt-0.5" />
+            <ShieldCheck className="h-4 w-4 text-accent shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              Protected by {settings.storeName} escrow desk. Never share passwords in order notes—only provide your public Player UID or IGN.
+              Protected by {settings.storeName.trim() || 'our'} escrow desk. Never share passwords in order notes—only provide your public Player UID or IGN.
             </p>
           </div>
         </div>
 
         {/* Right Sticky Purchase Module */}
         <div className="lg:col-span-5 lg:sticky lg:top-24">
-          <div className="rounded-lg border border-white/[0.08] bg-[#13151A] p-6 sm:p-8">
+          <div className="rounded-lg border border-white/[0.08] bg-[#13151A] p-5 sm:p-8">
             <div className="flex items-center gap-2 text-xs text-[#9CA3AF]">
               <span>{CATEGORY_META[listing.category].label}</span>
               <span aria-hidden="true">·</span>
@@ -287,7 +272,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
             </h1>
 
             <div className="mt-5 pb-6 border-b border-white/[0.08] flex items-baseline justify-between gap-4">
-              <p className="font-mono tabular-nums text-3xl font-semibold text-[#D4AF37]">
+              <p className="font-mono tabular-nums text-3xl font-semibold text-accent">
                 {formatMoney(listing.price, settings.currencySymbol)}
               </p>
               <p className="text-xs text-[#9CA3AF] font-mono tabular-nums">
@@ -324,7 +309,8 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-[#0B0C0F] bg-[#D4AF37] rounded-md hover:bg-[#E5C55B] transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-[#052E16] rounded-md hover:opacity-90 transition-opacity"
+                  style={{ backgroundColor: 'var(--theme-whatsapp)' }}
                 >
                   <MessageCircle className="h-4 w-4" />
                   Confirm Order on WhatsApp
@@ -376,7 +362,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                     onChange={(e) => setBuyerName(e.target.value)}
                     placeholder="Your name"
                     maxLength={80}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
                   />
                 </div>
 
@@ -389,7 +375,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                     onChange={(e) => setBuyerPhone(e.target.value)}
                     placeholder="+880 1XXX-XXXXXX"
                     maxLength={25}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
                   />
                 </div>
 
@@ -402,7 +388,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                     onChange={(e) => setGamePlayerId(e.target.value)}
                     placeholder="e.g. 5123456789 (Global)"
                     maxLength={60}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37] font-mono"
+                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent font-mono"
                   />
                 </div>
 
@@ -411,7 +397,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-[#D4AF37] cursor-pointer"
+                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent cursor-pointer"
                   >
                     {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
                       <option key={method} value={method}>
@@ -429,7 +415,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Preferred handover time or region details"
                     maxLength={500}
-                    className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                    className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
                   />
                 </div>
 
@@ -447,7 +433,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                 <button
                   type="submit"
                   disabled={submitting || listing.stock < 1}
-                  className="w-full py-3 text-sm font-semibold text-[#0B0C0F] bg-[#D4AF37] rounded-md hover:bg-[#E5C55B] disabled:opacity-50 transition-colors cursor-pointer"
+                  className="w-full py-3 text-sm font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {!user
                     ? 'Sign In to Place Order'
@@ -462,7 +448,8 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
                   href={directWaHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 text-sm font-medium text-[#F3F4F6] border border-white/15 rounded-md hover:border-[#D4AF37]/60 hover:text-[#D4AF37] transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-[#052E16] rounded-md hover:opacity-90 transition-opacity"
+                  style={{ backgroundColor: 'var(--theme-whatsapp)' }}
                 >
                   <MessageCircle className="h-4 w-4" />
                   Chat / Order on WhatsApp

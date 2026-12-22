@@ -60,7 +60,7 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-5 sm:px-8 py-12 lg:py-16">
+    <div className="mx-auto max-w-7xl px-4 sm:px-8 py-8 sm:py-12 lg:py-16">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-white/[0.08]">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F3F4F6]">
@@ -73,7 +73,8 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
           href={customReqHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#D4AF37] border border-[#D4AF37]/40 rounded-md hover:bg-[#D4AF37]/10 transition-colors whitespace-nowrap shrink-0 self-start md:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#052E16] rounded-md hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 self-start md:self-auto"
+          style={{ backgroundColor: 'var(--theme-whatsapp)' }}
         >
           <MessageCircle className="h-4 w-4" />
           Request Custom Item
@@ -92,7 +93,7 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
                 onClick={() => setActiveCategory(opt.id)}
                 className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#D4AF37] text-[#0B0C0F]'
+                    ? 'bg-accent text-[#0B0C0F]'
                     : 'bg-[#13151A] text-[#9CA3AF] border border-white/[0.07] hover:text-[#F3F4F6] hover:border-white/20'
                 }`}
               >
@@ -102,7 +103,7 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
           })}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1 sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7280]" />
             <input
@@ -110,7 +111,7 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search game or item..."
-              className="w-full h-10 pl-9 pr-3 text-sm bg-[#13151A] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+              className="w-full h-10 pl-9 pr-3 text-sm bg-[#13151A] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
             />
           </div>
 
@@ -118,7 +119,7 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             aria-label="Sort listings"
-            className="h-10 px-3 text-sm bg-[#13151A] border border-white/10 rounded-md text-[#F3F4F6] focus:border-[#D4AF37] cursor-pointer"
+            className="h-10 px-3 text-sm bg-[#13151A] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent cursor-pointer"
           >
             <option value="newest">Newest</option>
             <option value="price_asc">Price: Low to High</option>
@@ -178,7 +179,7 @@ export function ShopPage({ initialCategory = 'all', onNavigate }: ShopPageProps)
             <button
               type="button"
               onClick={() => onNavigate({ view: 'sell' })}
-              className="px-4 py-2 text-sm font-semibold text-[#0B0C0F] bg-[#D4AF37] rounded-md hover:bg-[#E5C55B] cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover cursor-pointer"
             >
               Sell an Asset
             </button>

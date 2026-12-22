@@ -15,7 +15,13 @@ export const IMAGE_MAP: Record<ImageKey, string> = {
   popularity: popularityImg,
 };
 
-export function resolveListingImage(listing: Pick<Listing, 'imageKey' | 'imageUrl'>): string {
+export function resolveListingImage(
+  listing: Pick<Listing, 'imageKey' | 'imageUrl'> & { media?: Listing['media'] }
+): string {
+  const uploadedPhoto = listing.media?.find(
+    (m) => m.type === 'image' && (m.url.startsWith('https://') || m.url.startsWith('/src/assets/'))
+  );
+  if (uploadedPhoto) return uploadedPhoto.url;
   if (listing.imageUrl && listing.imageUrl.startsWith('https://')) {
     return listing.imageUrl;
   }

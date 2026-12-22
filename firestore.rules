@@ -48,22 +48,68 @@ service cloud.firestore {
     }
 
     function isValidOptionalUrl(url) {
-      return url is string && url.size() <= 500 && (
+      return url is string && url.size() <= 600 && (
         url.size() == 0 ||
         url.matches('^https://.*') ||
-        url.matches('^/src/assets/.*')
+        url.matches('^/src/assets/.*') ||
+        url.matches('^/assets/.*')
+      );
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidMediaList(arr) {
+      return arr is list && arr.size() <= 8 && (
+        arr.size() == 0 || (
+          arr[0] is map
+          && arr[0].keys().hasAll(['url', 'type', 'name'])
+          && arr[0].keys().hasOnly(['url', 'type', 'name'])
+          && arr[0].url is string && arr[0].url.size() <= 600 && (arr[0].url.matches('^https://.*') || arr[0].url.matches('^/src/assets/.*'))
+          && arr[0].type in ['image', 'video']
+          && arr[0].name is string && arr[0].name.size() <= 120
+        )
       );
     }
 
     // ---------- Validation Blueprints ----------
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['storeName', 'tagline', 'whatsappNumber', 'currencySymbol', 'supportEmail', 'updatedAt'])
-        && data.keys().hasOnly(['storeName', 'tagline', 'whatsappNumber', 'currencySymbol', 'supportEmail', 'updatedAt'])
-        && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
+        && data.keys().hasOnly([
+          'storeName', 'tagline', 'whatsappNumber', 'currencySymbol', 'supportEmail', 'updatedAt',
+          'logoUrl', 'heroKicker', 'heroHeadline', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
+          'categoriesHeading', 'categoriesSubtitle', 'featuredHeading', 'featuredSubtitle',
+          'processHeading', 'processSubtitle', 'accentColor', 'backgroundColor',
+          'surfaceColor', 'textColor', 'storeNameColor', 'whatsappColor',
+          'showcaseVideoUrl', 'showcaseVideoTitle', 'showcaseVideoSubtitle'
+        ])
+        && data.storeName is string && data.storeName.size() <= 80
         && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 160
         && data.whatsappNumber is string && data.whatsappNumber.size() >= 7 && data.whatsappNumber.size() <= 20 && data.whatsappNumber.matches('^[0-9]+$')
         && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
         && data.supportEmail is string && data.supportEmail.size() >= 5 && data.supportEmail.size() <= 120
+        && (!('logoUrl' in data) || isValidOptionalUrl(data.logoUrl))
+        && (!('heroKicker' in data) || (data.heroKicker is string && data.heroKicker.size() <= 120))
+        && (!('heroHeadline' in data) || (data.heroHeadline is string && data.heroHeadline.size() <= 140))
+        && (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 280))
+        && (!('heroPrimaryCta' in data) || (data.heroPrimaryCta is string && data.heroPrimaryCta.size() <= 40))
+        && (!('heroSecondaryCta' in data) || (data.heroSecondaryCta is string && data.heroSecondaryCta.size() <= 40))
+        && (!('categoriesHeading' in data) || (data.categoriesHeading is string && data.categoriesHeading.size() <= 100))
+        && (!('categoriesSubtitle' in data) || (data.categoriesSubtitle is string && data.categoriesSubtitle.size() <= 200))
+        && (!('featuredHeading' in data) || (data.featuredHeading is string && data.featuredHeading.size() <= 100))
+        && (!('featuredSubtitle' in data) || (data.featuredSubtitle is string && data.featuredSubtitle.size() <= 200))
+        && (!('processHeading' in data) || (data.processHeading is string && data.processHeading.size() <= 100))
+        && (!('processSubtitle' in data) || (data.processSubtitle is string && data.processSubtitle.size() <= 240))
+        && (!('accentColor' in data) || isValidHexColor(data.accentColor))
+        && (!('backgroundColor' in data) || isValidHexColor(data.backgroundColor))
+        && (!('surfaceColor' in data) || isValidHexColor(data.surfaceColor))
+        && (!('textColor' in data) || isValidHexColor(data.textColor))
+        && (!('storeNameColor' in data) || isValidHexColor(data.storeNameColor))
+        && (!('whatsappColor' in data) || isValidHexColor(data.whatsappColor))
+        && (!('showcaseVideoUrl' in data) || isValidOptionalUrl(data.showcaseVideoUrl))
+        && (!('showcaseVideoTitle' in data) || (data.showcaseVideoTitle is string && data.showcaseVideoTitle.size() <= 120))
+        && (!('showcaseVideoSubtitle' in data) || (data.showcaseVideoSubtitle is string && data.showcaseVideoSubtitle.size() <= 240))
         && data.updatedAt is timestamp;
     }
 
@@ -75,7 +121,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'title', 'category', 'game', 'price', 'stock', 'deliveryTime',
-          'description', 'highlights', 'imageKey', 'imageUrl', 'featured',
+          'description', 'highlights', 'imageKey', 'imageUrl', 'media', 'featured',
           'status', 'sellerId', 'createdAt', 'updatedAt'
         ])
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
@@ -88,6 +134,7 @@ service cloud.firestore {
         && isValidHighlights(data.highlights)
         && isValidImageKey(data.imageKey)
         && isValidOptionalUrl(data.imageUrl)
+        && (!('media' in data) || isValidMediaList(data.media))
         && data.featured is bool
         && data.status in ['active', 'sold', 'archived']
         && isValidId(data.sellerId)
@@ -132,7 +179,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'sellerUid', 'sellerName', 'sellerPhone', 'title', 'category', 'game',
-          'askingPrice', 'description', 'accountInfo', 'status', 'adminNote',
+          'askingPrice', 'description', 'accountInfo', 'media', 'status', 'adminNote',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.sellerUid)
@@ -144,6 +191,7 @@ service cloud.firestore {
         && data.askingPrice is number && data.askingPrice > 0 && data.askingPrice <= 10000000
         && data.description is string && data.description.size() >= 10 && data.description.size() <= 1200
         && data.accountInfo is string && data.accountInfo.size() >= 2 && data.accountInfo.size() <= 300
+        && (!('media' in data) || isValidMediaList(data.media))
         && data.status in ['pending', 'approved', 'rejected', 'listed']
         && data.adminNote is string && data.adminNote.size() <= 400
         && data.createdAt is timestamp

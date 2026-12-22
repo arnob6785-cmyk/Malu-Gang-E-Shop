@@ -8,9 +8,11 @@ import {
   serverTimestamp,
   where,
 } from 'firebase/firestore';
-import { MessageCircle, ShieldCheck } from 'lucide-react';
+import { MessageCircle, ShieldCheck, Film } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { normalizeMediaList } from '../lib/storage';
+import { MediaUploader } from '../components/MediaUploader';
 import {
   clampString,
   formatDate,
@@ -24,6 +26,7 @@ import { buildWhatsAppLink } from '../lib/whatsapp';
 import {
   CATEGORY_META,
   type ListingCategory,
+  type MediaItem,
   type SellRequest,
   type SellRequestStatus,
 } from '../types';
@@ -39,6 +42,7 @@ export function SellPage() {
   const [askingPrice, setAskingPrice] = useState('');
   const [accountInfo, setAccountInfo] = useState('');
   const [description, setDescription] = useState('');
+  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -76,6 +80,7 @@ export function SellPage() {
             askingPrice: Number(data.askingPrice ?? 0),
             description: String(data.description ?? ''),
             accountInfo: String(data.accountInfo ?? ''),
+            media: normalizeMediaList(data.media),
             status: (data.status as SellRequestStatus) ?? 'pending',
             adminNote: String(data.adminNote ?? ''),
             createdAt: toDate(data.createdAt),
@@ -140,6 +145,7 @@ export function SellPage() {
         askingPrice: parsedPrice,
         description: clampString(description, 1200),
         accountInfo: clampString(accountInfo, 300),
+        media: mediaItems,
         status: 'pending',
         adminNote: '',
         createdAt: serverTimestamp(),
@@ -149,6 +155,7 @@ export function SellPage() {
       setAskingPrice('');
       setAccountInfo('');
       setDescription('');
+      setMediaItems([]);
       notify('Submission sent to the admin desk for review.', 'success');
       await loadMyRequests();
     } catch (err) {
@@ -176,7 +183,7 @@ export function SellPage() {
 
           <div className="mt-8 space-y-5 border-t border-white/[0.08] pt-8 text-sm text-[#D1D5DB]">
             <div className="flex items-start gap-3">
-              <ShieldCheck className="h-4 w-4 text-[#D4AF37] mt-0.5 shrink-0" />
+              <ShieldCheck className="h-4 w-4 text-accent mt-0.5 shrink-0" />
               <p className="leading-relaxed">
                 <strong className="text-[#F3F4F6] font-medium">Never enter passwords.</strong> Submit only public highlights, level, region, and bind type. Handover happens strictly via verified escrow.
               </p>
@@ -186,7 +193,8 @@ export function SellPage() {
                 href={sellerWaHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#D4AF37] hover:text-[#E5C55B] transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-[#052E16] hover:opacity-90 transition-opacity"
+                style={{ backgroundColor: 'var(--theme-whatsapp)' }}
               >
                 <MessageCircle className="h-4 w-4" />
                 Prefer to pitch on WhatsApp?
@@ -225,6 +233,29 @@ export function SellPage() {
                           </p>
                         </div>
                       </div>
+                      {req.media.length > 0 && (
+                        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
+                          {req.media.map((m, idx) => (
+                            <div
+                              key={`${m.url}-${idx}`}
+                              className="h-12 w-16 shrink-0 rounded overflow-hidden border border-white/10 bg-[#0B0C0F]"
+                            >
+                              {m.type === 'image' ? (
+                                <img
+                                  src={m.url}
+                                  alt={m.name}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-full w-full flex items-center justify-center text-accent">
+                                  <Film className="h-4 w-4" />
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       {req.adminNote && (
                         <p className="mt-2 pt-2 border-t border-white/[0.06] text-xs text-[#9CA3AF]">
                           Admin note: {req.adminNote}
@@ -241,7 +272,7 @@ export function SellPage() {
         <div className="lg:col-span-7">
           <form
             onSubmit={handleSubmit}
-            className="rounded-lg border border-white/[0.08] bg-[#13151A] p-6 sm:p-8 space-y-5"
+            className="rounded-lg border border-white/[0.08] bg-[#13151A] p-5 sm:p-8 space-y-5"
           >
             <h2 className="font-display text-xl font-semibold text-[#F3F4F6] pb-4 border-b border-white/[0.08]">
               Asset submission form
@@ -257,7 +288,7 @@ export function SellPage() {
                   onChange={(e) => setSellerName(e.target.value)}
                   maxLength={80}
                   placeholder="Full name"
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
                 />
               </div>
               <div>
@@ -269,7 +300,7 @@ export function SellPage() {
                   onChange={(e) => setSellerPhone(e.target.value)}
                   maxLength={25}
                   placeholder="+880 1XXX-XXXXXX"
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
                 />
               </div>
             </div>
@@ -283,7 +314,7 @@ export function SellPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={100}
                 placeholder="e.g. Level 78 PUBG Account with Pharaoh X-Suit & 12 Max Guns"
-                className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
               />
             </div>
 
@@ -293,7 +324,7 @@ export function SellPage() {
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ListingCategory)}
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-[#D4AF37] cursor-pointer"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent cursor-pointer"
                 >
                   {(Object.keys(CATEGORY_META) as ListingCategory[]).map((cat) => (
                     <option key={cat} value={cat}>
@@ -312,7 +343,7 @@ export function SellPage() {
                   onChange={(e) => setGame(e.target.value)}
                   maxLength={60}
                   placeholder="PUBG Mobile, Free Fire..."
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
                 />
               </div>
 
@@ -328,7 +359,7 @@ export function SellPage() {
                   value={askingPrice}
                   onChange={(e) => setAskingPrice(e.target.value)}
                   placeholder="250"
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37] font-mono tabular-nums"
+                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent font-mono tabular-nums"
                 />
               </div>
             </div>
@@ -344,7 +375,7 @@ export function SellPage() {
                 onChange={(e) => setAccountInfo(e.target.value)}
                 maxLength={300}
                 placeholder="e.g. Global region, Level 75, single email bind, 3 supercar skins"
-                className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
               />
             </div>
 
@@ -357,16 +388,24 @@ export function SellPage() {
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={1200}
                 placeholder="List weapons, X-Suits, supercars, UC/gems quantity, popularity rank, and handover flexibility."
-                className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#D4AF37]"
+                className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
               />
             </div>
+
+            <MediaUploader
+              items={mediaItems}
+              onChange={setMediaItems}
+              userId={user?.uid}
+              onRequireAuth={signIn}
+              label="Showcase Photos & Videos (optional)"
+            />
 
             {errorMsg && <p className="text-xs text-rose-400">{errorMsg}</p>}
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 text-sm font-semibold text-[#0B0C0F] bg-[#D4AF37] rounded-md hover:bg-[#E5C55B] disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full py-3 text-sm font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               {!user
                 ? 'Sign In to Submit Asset'

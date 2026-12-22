@@ -5,11 +5,32 @@
       "description": "Public storefront configuration including WhatsApp hotline and currency symbol.",
       "type": "object",
       "properties": {
-        "storeName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "storeName": { "type": "string", "minLength": 0, "maxLength": 80 },
         "tagline": { "type": "string", "minLength": 2, "maxLength": 160 },
         "whatsappNumber": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9]+$" },
         "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 },
         "supportEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 600 },
+        "heroKicker": { "type": "string", "maxLength": 120 },
+        "heroHeadline": { "type": "string", "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "maxLength": 280 },
+        "heroPrimaryCta": { "type": "string", "maxLength": 40 },
+        "heroSecondaryCta": { "type": "string", "maxLength": 40 },
+        "categoriesHeading": { "type": "string", "maxLength": 100 },
+        "categoriesSubtitle": { "type": "string", "maxLength": 200 },
+        "featuredHeading": { "type": "string", "maxLength": 100 },
+        "featuredSubtitle": { "type": "string", "maxLength": 200 },
+        "processHeading": { "type": "string", "maxLength": 100 },
+        "processSubtitle": { "type": "string", "maxLength": 240 },
+        "accentColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "backgroundColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "surfaceColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "textColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "storeNameColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "whatsappColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "showcaseVideoUrl": { "type": "string", "maxLength": 600 },
+        "showcaseVideoTitle": { "type": "string", "maxLength": 120 },
+        "showcaseVideoSubtitle": { "type": "string", "maxLength": 240 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["storeName", "tagline", "whatsappNumber", "currencySymbol", "supportEmail", "updatedAt"]
@@ -35,6 +56,10 @@
           "enum": ["game_ids", "supercars", "xsuits", "uc_gems", "popularity", "vault"]
         },
         "imageUrl": { "type": "string", "maxLength": 500 },
+        "media": {
+          "type": "array",
+          "description": "Up to 8 attached photo/video items ({ url, type, name })."
+        },
         "featured": { "type": "boolean" },
         "status": { "type": "string", "enum": ["active", "sold", "archived"] },
         "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -126,6 +151,10 @@
         "askingPrice": { "type": "number" },
         "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
         "accountInfo": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "media": {
+          "type": "array",
+          "description": "Up to 8 attached photo/video items ({ url, type, name })."
+        },
         "status": {
           "type": "string",
           "enum": ["pending", "approved", "rejected", "listed"]

@@ -26,12 +26,41 @@ export type PaymentMethod =
 
 export type SellRequestStatus = 'pending' | 'approved' | 'rejected' | 'listed';
 
+export interface MediaItem {
+  url: string;
+  type: 'image' | 'video';
+  name: string;
+}
+
+export const DEFAULT_LOGO_PATH = '/assets/aistudio/Screenshot_2026-12-21_200933_39c603bc.png';
+
 export interface StoreSettings {
   storeName: string;
   tagline: string;
   whatsappNumber: string;
   currencySymbol: string;
   supportEmail: string;
+  logoUrl: string;
+  heroKicker: string;
+  heroHeadline: string;
+  heroSubtitle: string;
+  heroPrimaryCta: string;
+  heroSecondaryCta: string;
+  categoriesHeading: string;
+  categoriesSubtitle: string;
+  featuredHeading: string;
+  featuredSubtitle: string;
+  processHeading: string;
+  processSubtitle: string;
+  accentColor: string;
+  backgroundColor: string;
+  surfaceColor: string;
+  textColor: string;
+  storeNameColor: string;
+  whatsappColor: string;
+  showcaseVideoUrl: string;
+  showcaseVideoTitle: string;
+  showcaseVideoSubtitle: string;
   updatedAt?: Date | null;
 }
 
@@ -47,6 +76,7 @@ export interface Listing {
   highlights: string[];
   imageKey: ImageKey;
   imageUrl: string;
+  media: MediaItem[];
   featured: boolean;
   status: ListingStatus;
   sellerId: string;
@@ -85,6 +115,7 @@ export interface SellRequest {
   askingPrice: number;
   description: string;
   accountInfo: string;
+  media: MediaItem[];
   status: SellRequestStatus;
   adminNote: string;
   createdAt?: Date | null;
@@ -158,9 +189,30 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  storeName: 'Malu Gang Vault',
+  storeName: 'MG Esports Shop',
   tagline: 'Curated exchange for verified gaming IDs, supercars, X-Suits, UC, gems, and popularity.',
   whatsappNumber: '8801700000000',
   currencySymbol: '$',
   supportEmail: 'arnob6785@gmail.com',
+  logoUrl: DEFAULT_LOGO_PATH,
+  heroKicker: 'Private Gaming Exchange · Escrow Protected',
+  heroHeadline: 'Buy and sell rare gaming assets with complete certainty.',
+  heroSubtitle: 'Verified game IDs, limited supercars, maxed X-Suits, instant UC and gem top-ups, and popularity bundles—backed by direct WhatsApp escrow.',
+  heroPrimaryCta: 'Browse Marketplace',
+  heroSecondaryCta: 'Sell an Asset',
+  categoriesHeading: 'Explore by category',
+  categoriesSubtitle: 'Every tier of gaming collectible, currency, and verified account in one exchange.',
+  featuredHeading: 'Featured listings',
+  featuredSubtitle: 'Live inventory published directly from the admin vault.',
+  processHeading: 'How verified trading works',
+  processSubtitle: 'Every order and seller submission flows through our central desk for secure handover, receipt confirmation, and dispute-free delivery.',
+  accentColor: '#D4AF37',
+  backgroundColor: '#0B0C0F',
+  surfaceColor: '#13151A',
+  textColor: '#F3F4F6',
+  storeNameColor: '#F3F4F6',
+  whatsappColor: '#25D366',
+  showcaseVideoUrl: '',
+  showcaseVideoTitle: '',
+  showcaseVideoSubtitle: '',
 };

@@ -10,17 +10,34 @@ interface FooterProps {
 
 export function Footer({ onNavigate }: FooterProps) {
   const { settings, isAdmin } = useApp();
+  const brandLabel = settings.storeName.trim() || 'your store';
   const waHref = buildWhatsAppLink(
     settings.whatsappNumber,
-    `Hello ${settings.storeName}, I have an inquiry about buying or selling gaming assets.`
+    `Hello ${brandLabel}, I have an inquiry about buying or selling gaming assets.`
   );
 
   return (
-    <footer className="border-t border-white/[0.08] bg-[#0B0C0F]">
+    <footer className="border-t border-white/[0.08]" style={{ backgroundColor: 'var(--theme-bg)' }}>
       <div className="mx-auto max-w-7xl px-5 sm:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
           <div className="md:col-span-5">
-            <p className="font-display text-lg font-semibold text-[#F3F4F6]">{settings.storeName}</p>
+            <div className="flex items-center gap-3">
+              {settings.logoUrl && (
+                <span className="inline-flex h-8 items-center rounded bg-white px-1.5 py-0.5">
+                  <img
+                    src={settings.logoUrl}
+                    alt={settings.storeName || 'Store logo'}
+                    referrerPolicy="no-referrer"
+                    className="h-6 w-auto max-w-[96px] object-contain"
+                  />
+                </span>
+              )}
+              {settings.storeName.trim() && (
+                <p className="font-display text-lg font-semibold" style={{ color: 'var(--theme-store-name)' }}>
+                  {settings.storeName}
+                </p>
+              )}
+            </div>
             <p className="mt-3 max-w-sm text-sm text-[#9CA3AF] leading-relaxed">
               {settings.tagline}
             </p>
@@ -28,7 +45,8 @@ export function Footer({ onNavigate }: FooterProps) {
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#D4AF37] hover:text-[#E5C55B] transition-colors"
+              className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold text-[#052E16] hover:opacity-90 transition-opacity"
+              style={{ backgroundColor: 'var(--theme-whatsapp)' }}
             >
               <MessageCircle className="h-4 w-4" />
               Chat on WhatsApp
@@ -94,7 +112,7 @@ export function Footer({ onNavigate }: FooterProps) {
               <button
                 type="button"
                 onClick={() => onNavigate({ view: 'admin' })}
-                className="block text-[#D4AF37] hover:text-[#E5C55B] cursor-pointer"
+                className="block text-accent hover:text-accent-hover cursor-pointer"
               >
                 Admin Console
               </button>
@@ -104,7 +122,10 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
 
         <div className="mt-10 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#6B7280]">
-          <span>© {new Date().getFullYear()} {settings.storeName}. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()}
+            {settings.storeName.trim() ? ` ${settings.storeName}.` : ''} All rights reserved.
+          </span>
           <span>Verified escrow · Direct WhatsApp support</span>
         </div>
       </div>

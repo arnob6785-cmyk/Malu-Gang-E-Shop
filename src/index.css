@@ -8,14 +8,28 @@
   --color-obsidian: #0B0C0F;
   --color-graphite: #13151A;
   --color-slate-surface: #181B22;
-  --color-champagne: #D4AF37;
-  --color-champagne-hover: #E5C55B;
+  --color-champagne: var(--theme-accent);
+  --color-champagne-hover: var(--theme-accent-hover);
+  --color-accent: var(--theme-accent);
+  --color-accent-hover: var(--theme-accent-hover);
+  --color-store-name: var(--theme-store-name);
+  --color-whatsapp: var(--theme-whatsapp);
+}
+
+:root {
+  --theme-bg: #0B0C0F;
+  --theme-surface: #13151A;
+  --theme-text: #F3F4F6;
+  --theme-store-name: #F3F4F6;
+  --theme-accent: #D4AF37;
+  --theme-accent-hover: #E5C55B;
+  --theme-whatsapp: #25D366;
 }
 
 @layer base {
-  html {
-    background-color: #0B0C0F;
-    color: #F3F4F6;
+  html, body {
+    background-color: var(--theme-bg);
+    color: var(--theme-text);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
@@ -25,7 +39,7 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #D4AF37;
+    outline: 2px solid var(--theme-accent);
     outline-offset: 2px;
   }
 }
