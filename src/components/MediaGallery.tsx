@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Film, Play } from 'lucide-react';
 import { getVideoEmbedUrl } from '../lib/storage';
 import { resolveListingImage } from '../lib/images';
+import { SmartImage, SmartVideo } from './SmartMedia';
 import type { Listing, MediaItem } from '../types';
 
 interface MediaGalleryProps {
@@ -31,7 +32,7 @@ export function MediaGallery({ listing }: MediaGalleryProps) {
   return (
     <div className="space-y-3">
       {/* Main Media Stage */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#13151A]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-line bg-panel">
         {active.type === 'video' ? (
           embedUrl ? (
             <iframe
@@ -42,23 +43,22 @@ export function MediaGallery({ listing }: MediaGalleryProps) {
               className="h-full w-full border-0"
             />
           ) : (
-            <video
+            <SmartVideo
               key={active.url}
               src={active.url}
               controls
               playsInline
-              className="h-full w-full object-contain bg-[#0B0C0F]"
+              className="h-full w-full object-contain bg-black"
             />
           )
         ) : brokenUrls[active.url] ? (
-          <div className="flex h-full w-full items-center justify-center bg-[#181B22] p-8">
-            <span className="font-display text-xl text-[#9CA3AF]">{listing.game}</span>
+          <div className="flex h-full w-full items-center justify-center bg-input p-8">
+            <span className="font-display text-xl text-ink-muted">{listing.game}</span>
           </div>
         ) : (
-          <img
+          <SmartImage
             src={active.url}
             alt={active.name || listing.title}
-            referrerPolicy="no-referrer"
             onError={() =>
               setBrokenUrls((prev) => ({ ...prev, [active.url]: true }))
             }
@@ -79,32 +79,31 @@ export function MediaGallery({ listing }: MediaGalleryProps) {
                 type="button"
                 onClick={() => setActiveIndex(idx)}
                 aria-label={`View ${item.type} ${idx + 1}`}
-                className={`relative aspect-[4/3] overflow-hidden rounded-md border bg-[#13151A] transition-colors cursor-pointer ${
+                className={`relative aspect-[4/3] overflow-hidden rounded-md border bg-panel transition-colors cursor-pointer ${
                   isSelected
                     ? 'border-accent'
-                    : 'border-white/10 opacity-75 hover:opacity-100 hover:border-white/25'
+                    : 'border-line-strong opacity-75 hover:opacity-100 hover:border-accent/50'
                 }`}
               >
                 {item.type === 'image' ? (
-                  <img
+                  <SmartImage
                     src={item.url}
                     alt={item.name}
-                    referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
                 ) : itemEmbed ? (
-                  <div className="flex h-full w-full items-center justify-center bg-[#181B22] text-accent">
+                  <div className="flex h-full w-full items-center justify-center bg-input text-accent">
                     <Film className="h-5 w-5" />
                   </div>
                 ) : (
-                  <div className="relative h-full w-full bg-[#0B0C0F]">
-                    <video
+                  <div className="relative h-full w-full bg-black">
+                    <SmartVideo
                       src={item.url}
                       muted
                       playsInline
                       className="h-full w-full object-cover opacity-80"
                     />
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-[#F3F4F6]">
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
                       <Play className="h-4 w-4 fill-current" />
                     </span>
                   </div>

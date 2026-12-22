@@ -11,6 +11,7 @@
         "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 },
         "supportEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
         "logoUrl": { "type": "string", "maxLength": 600 },
+        "logoBox": { "type": "boolean" },
         "heroKicker": { "type": "string", "maxLength": 120 },
         "heroHeadline": { "type": "string", "maxLength": 140 },
         "heroSubtitle": { "type": "string", "maxLength": 280 },
@@ -202,6 +203,24 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "createdAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Compressed image, transparent logo, or short video clip stored in Firestore so uploads stay free on the Spark plan.",
+      "type": "object",
+      "properties": {
+        "dataUrl": { "type": "string", "minLength": 30, "maxLength": 920000 },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png", "image/svg+xml", "video/mp4", "video/webm"]
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dataUrl", "mimeType", "name", "sizeBytes", "ownerUid", "isPublic", "createdAt"]
     }
   },
   "firestore": {
@@ -228,6 +247,10 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminMarker" },
       "description": "Trusted admin UID registry; read by self/admin, write only by verified admin."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Compressed uploaded media assets referenced via fsmedia://{mediaId} without requiring paid Firebase Storage."
     }
   }
 }

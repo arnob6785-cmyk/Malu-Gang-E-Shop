@@ -58,7 +58,13 @@ export function validateListingPayload(input: {
   if (!Number.isFinite(input.stock) || input.stock < 0 || input.stock > 100000) return 'Stock must be between 0 and 100,000.';
   if (input.deliveryTime.trim().length < 2 || input.deliveryTime.trim().length > 40) return 'Delivery estimate must be 2–40 characters.';
   if (input.description.trim().length < 10 || input.description.trim().length > 1200) return 'Description must be between 10 and 1,200 characters.';
-  if (input.imageUrl.trim() && !input.imageUrl.trim().startsWith('https://') && !input.imageUrl.trim().startsWith('/src/assets/')) {
+  if (
+    input.imageUrl.trim() &&
+    !input.imageUrl.trim().startsWith('https://') &&
+    !input.imageUrl.trim().startsWith('/src/assets/') &&
+    !input.imageUrl.trim().startsWith('/assets/') &&
+    !input.imageUrl.trim().startsWith('fsmedia://')
+  ) {
     return 'Image URL must start with https:// or be left empty to use the studio cover.';
   }
   if (input.highlights.length > 8) return 'Maximum 8 highlights allowed.';
@@ -102,23 +108,23 @@ export function validateSellRequestInput(input: {
 }
 
 export const ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
-  pending: 'text-amber-400',
-  confirmed: 'text-sky-400',
-  delivered: 'text-emerald-400',
-  cancelled: 'text-rose-400',
+  pending: 'text-[var(--status-amber)]',
+  confirmed: 'text-[var(--status-sky)]',
+  delivered: 'text-[var(--status-emerald)]',
+  cancelled: 'text-[var(--status-rose)]',
 };
 
 export const SELL_STATUS_STYLE: Record<SellRequestStatus, string> = {
-  pending: 'text-amber-400',
-  approved: 'text-sky-400',
-  listed: 'text-emerald-400',
-  rejected: 'text-rose-400',
+  pending: 'text-[var(--status-amber)]',
+  approved: 'text-[var(--status-sky)]',
+  listed: 'text-[var(--status-emerald)]',
+  rejected: 'text-[var(--status-rose)]',
 };
 
 export const LISTING_STATUS_STYLE: Record<ListingStatus, string> = {
-  active: 'text-emerald-400',
-  sold: 'text-amber-400',
-  archived: 'text-zinc-500',
+  active: 'text-[var(--status-emerald)]',
+  sold: 'text-[var(--status-amber)]',
+  archived: 'text-ink-subtle',
 };
 
 export const VALID_PAYMENT_METHODS: PaymentMethod[] = [

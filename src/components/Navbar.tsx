@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { SmartImage } from './SmartMedia';
 import type { AppRoute } from '../types';
 
 interface NavbarProps {
@@ -34,7 +35,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
 
   return (
     <header
-      className="sticky top-0 z-40 border-b border-white/[0.08] backdrop-blur-md"
+      className="sticky top-0 z-40 border-b border-line backdrop-blur-md"
       style={{ backgroundColor: 'color-mix(in srgb, var(--theme-bg) 92%, transparent)' }}
     >
       <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-8">
@@ -45,19 +46,23 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
           className="flex items-center gap-2.5 sm:gap-3 whitespace-nowrap shrink-0 cursor-pointer group min-w-0"
         >
           {settings.logoUrl ? (
-            <span className="inline-flex h-8 sm:h-9 items-center rounded bg-white px-1.5 py-0.5 shrink-0">
-              <img
+            <span
+              className={`inline-flex h-8 sm:h-9 items-center shrink-0 ${
+                settings.logoBox ? 'rounded bg-white px-1.5 py-0.5' : ''
+              }`}
+            >
+              <SmartImage
                 src={settings.logoUrl}
                 alt={settings.storeName || 'Store logo'}
-                referrerPolicy="no-referrer"
-                className="h-6 sm:h-7 w-auto max-w-[96px] sm:max-w-[110px] object-contain"
+                className={`${
+                  settings.logoBox ? 'h-6 sm:h-7' : 'h-8 sm:h-9'
+                } w-auto max-w-[110px] sm:max-w-[130px] object-contain`}
               />
             </span>
           ) : null}
           {settings.storeName.trim() ? (
             <span
-              className="font-display text-base sm:text-lg font-semibold tracking-tight group-hover:opacity-85 transition-opacity truncate max-w-[180px] sm:max-w-none"
-              style={{ color: 'var(--theme-store-name)' }}
+              className="font-display text-base sm:text-lg font-semibold tracking-tight group-hover:opacity-85 transition-opacity truncate max-w-[180px] sm:max-w-none text-store-name"
             >
               {settings.storeName}
             </span>
@@ -72,15 +77,13 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
               type="button"
               onClick={() => handleNav(item.target)}
               className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                item.active ? '' : 'text-[#9CA3AF] hover:text-white'
+                item.active ? 'text-ink' : 'text-ink-muted hover:text-ink'
               }`}
-              style={item.active ? { color: 'var(--theme-text)' } : undefined}
             >
               {item.label}
               {item.active && (
                 <span
-                  className="absolute inset-x-0 -bottom-[19px] h-px"
-                  style={{ backgroundColor: 'var(--theme-accent)' }}
+                  className="absolute inset-x-0 -bottom-[19px] h-px bg-accent-bg"
                 />
               )}
             </button>
@@ -93,8 +96,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
             <button
               type="button"
               onClick={() => void logOut()}
-              className="px-4 py-2 text-xs font-medium border border-white/15 rounded-md hover:border-white/35 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              style={{ color: 'var(--theme-text)' }}
+              className="px-4 py-2 text-xs font-medium border border-line-strong text-ink rounded-md hover:bg-hover-tint transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title={`Signed in as ${user.email ?? 'User'}`}
             >
               Sign Out
@@ -103,8 +105,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
             <button
               type="button"
               onClick={() => void signIn()}
-              className="px-4 py-2 text-xs font-semibold text-[#0B0C0F] rounded-md hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
-              style={{ backgroundColor: 'var(--theme-accent)' }}
+              className="px-4 py-2 text-xs font-semibold bg-accent-bg text-on-accent rounded-md hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Sign In
             </button>
@@ -116,8 +117,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-label="Toggle menu"
-          className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-white/5 cursor-pointer"
-          style={{ color: 'var(--theme-text)' }}
+          className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-md text-ink hover:bg-hover-tint cursor-pointer"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -126,21 +126,21 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
       {/* Mobile drawer */}
       {mobileOpen && (
         <div
-          className="md:hidden border-t border-white/[0.08] px-5 py-4 space-y-2"
-          style={{ backgroundColor: 'var(--theme-bg)' }}
+          className="md:hidden border-t border-line bg-canvas px-5 py-4 space-y-2"
         >
           {navItems.map((item) => (
             <button
               key={item.label}
               type="button"
               onClick={() => handleNav(item.target)}
-              className="block w-full text-left py-2.5 text-sm font-medium transition-colors cursor-pointer"
-              style={{ color: item.active ? 'var(--theme-accent)' : '#D1D5DB' }}
+              className={`block w-full text-left py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                item.active ? 'text-accent' : 'text-ink-soft hover:text-ink'
+              }`}
             >
               {item.label}
             </button>
           ))}
-          <div className="pt-3 border-t border-white/[0.08]">
+          <div className="pt-3 border-t border-line">
             {user ? (
               <button
                 type="button"
@@ -148,8 +148,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                   setMobileOpen(false);
                   void logOut();
                 }}
-                className="w-full py-2.5 text-sm font-medium border border-white/15 rounded-md cursor-pointer"
-                style={{ color: 'var(--theme-text)' }}
+                className="w-full py-2.5 text-sm font-medium border border-line-strong text-ink rounded-md hover:bg-hover-tint cursor-pointer"
               >
                 Sign Out ({user.email?.split('@')[0]})
               </button>
@@ -160,8 +159,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                   setMobileOpen(false);
                   void signIn();
                 }}
-                className="w-full py-2.5 text-sm font-semibold text-[#0B0C0F] rounded-md cursor-pointer"
-                style={{ backgroundColor: 'var(--theme-accent)' }}
+                className="w-full py-2.5 text-sm font-semibold bg-accent-bg text-on-accent rounded-md hover:bg-accent-hover cursor-pointer"
               >
                 Sign In
               </button>

@@ -35,7 +35,7 @@ function AppShell() {
   return (
     <div
       className="min-h-screen flex flex-col"
-      style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-text)' }}
+      style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-text-effective)' }}
     >
       <Navbar route={route} onNavigate={navigate} />
 
@@ -65,7 +65,7 @@ function AppShell() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Chat on WhatsApp"
-          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 h-11 px-4 rounded-md text-[#052E16] font-semibold shadow-lg hover:opacity-90 transition-opacity text-xs"
+          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 h-11 px-4 rounded-md text-on-whatsapp font-semibold shadow-lg hover:opacity-90 transition-opacity text-xs"
           style={{ backgroundColor: 'var(--theme-whatsapp)' }}
         >
           <MessageCircle className="h-4 w-4" />
@@ -79,12 +79,12 @@ function AppShell() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-20 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-auto z-50 sm:max-w-sm flex items-center justify-between gap-3 px-4 py-3 rounded-md border text-sm shadow-lg ${
+          className={`fixed bottom-20 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-auto z-50 sm:max-w-sm flex items-center justify-between gap-3 px-4 py-3 rounded-md border text-sm shadow-lg bg-panel ${
             toast.tone === 'success'
-              ? 'bg-[#13151A] border-emerald-500/40 text-emerald-300'
+              ? 'border-[var(--status-emerald)]/40 text-[var(--status-emerald)]'
               : toast.tone === 'error'
-              ? 'bg-[#13151A] border-rose-500/40 text-rose-300'
-              : 'bg-[#13151A] border-white/15 text-[#F3F4F6]'
+              ? 'border-[var(--status-rose)]/40 text-[var(--status-rose)]'
+              : 'border-line-strong text-ink'
           }`}
         >
           <span>{toast.text}</span>
@@ -92,7 +92,7 @@ function AppShell() {
             type="button"
             onClick={dismissToast}
             aria-label="Dismiss notification"
-            className="text-[#9CA3AF] hover:text-[#F3F4F6] cursor-pointer"
+            className="text-ink-muted hover:text-ink cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>

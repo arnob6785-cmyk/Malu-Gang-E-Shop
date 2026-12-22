@@ -4,6 +4,7 @@ import supercarsImg from '../assets/images/cat_supercars_1797860904044.jpg';
 import xsuitsImg from '../assets/images/cat_xsuits_1797860906174.jpg';
 import ucGemsImg from '../assets/images/cat_uc_gems_1797860907377.jpg';
 import popularityImg from '../assets/images/cat_popularity_1797860907680.jpg';
+import { isAllowedMediaUrl } from './storage';
 import type { ImageKey, Listing } from '../types';
 
 export const IMAGE_MAP: Record<ImageKey, string> = {
@@ -19,10 +20,10 @@ export function resolveListingImage(
   listing: Pick<Listing, 'imageKey' | 'imageUrl'> & { media?: Listing['media'] }
 ): string {
   const uploadedPhoto = listing.media?.find(
-    (m) => m.type === 'image' && (m.url.startsWith('https://') || m.url.startsWith('/src/assets/'))
+    (m) => m.type === 'image' && isAllowedMediaUrl(m.url)
   );
   if (uploadedPhoto) return uploadedPhoto.url;
-  if (listing.imageUrl && listing.imageUrl.startsWith('https://')) {
+  if (listing.imageUrl && isAllowedMediaUrl(listing.imageUrl)) {
     return listing.imageUrl;
   }
   return IMAGE_MAP[listing.imageKey] || heroVaultImg;

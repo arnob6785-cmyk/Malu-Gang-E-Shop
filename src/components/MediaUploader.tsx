@@ -1,18 +1,19 @@
 import React, { useRef, useState } from 'react';
 import { Upload, Trash2, Link2, Film, Image as ImageIcon, Star } from 'lucide-react';
 import {
-  FIREBASE_STORAGE_CONSOLE_URL,
   getVideoEmbedUrl,
   MAX_MEDIA_ITEMS,
   uploadProductMedia,
 } from '../lib/storage';
 import { clampString } from '../lib/validators';
+import { SmartImage, SmartVideo } from './SmartMedia';
 import type { MediaItem } from '../types';
 
 interface MediaUploaderProps {
   items: MediaItem[];
   onChange: (next: MediaItem[]) => void;
   userId?: string | null;
+  isPublic?: boolean;
   onRequireAuth?: () => Promise<void>;
   label?: string;
 }
@@ -27,6 +28,7 @@ export function MediaUploader({
   items,
   onChange,
   userId,
+  isPublic = true,
   onRequireAuth,
   label = 'Photos & Videos',
 }: MediaUploaderProps) {
@@ -62,6 +64,8 @@ export function MediaUploader({
         const uploaded = await uploadProductMedia({
           file,
           userId,
+          isPublic,
+          purpose: 'product',
           onProgress: (percent) => {
             setUploads((prev) =>
               prev.map((u) => (u.id === tempId ? { ...u, percent } : u))
@@ -130,8 +134,8 @@ export function MediaUploader({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <label className="block text-xs text-[#9CA3AF]">{label}</label>
-        <span className="text-xs font-mono tabular-nums text-[#6B7280]">
+        <label className="block text-xs text-ink-muted">{label}</label>
+        <span className="text-xs font-mono tabular-nums text-ink-subtle">
           {items.length} / {MAX_MEDIA_ITEMS}
         </span>
       </div>
@@ -152,8 +156,8 @@ export function MediaUploader({
         }}
         className={`rounded-md border border-dashed p-4 sm:p-5 text-center transition-colors ${
           dragging
-            ? 'border-accent bg-accent/5'
-            : 'border-white/15 bg-[#0B0C0F] hover:border-white/25'
+            ? 'border-accent bg-accent-bg/10'
+            : 'border-line-strong bg-input hover:border-accent/50'
         }`}
       >
         <input
@@ -170,7 +174,7 @@ export function MediaUploader({
           }}
         />
         <Upload className="mx-auto h-5 w-5 text-accent" />
-        <p className="mt-2 text-sm text-[#F3F4F6]">
+        <p className="mt-2 text-sm text-ink">
           Drag and drop photos or videos, or{' '}
           <button
             type="button"
@@ -181,8 +185,8 @@ export function MediaUploader({
             browse files
           </button>
         </p>
-        <p className="mt-1 text-xs text-[#6B7280]">
-          Images up to 10 MB (auto-optimized) · Videos up to 50 MB (MP4, WebM, MOV)
+        <p className="mt-1 text-xs text-ink-subtle">
+          Free photo upload (JPG, PNG, WebP · auto-compressed) · Videos: short MP4/WebM under 650 KB or paste a YouTube / Vimeo link below
         </p>
       </div>
 
@@ -192,13 +196,13 @@ export function MediaUploader({
           value={linkType}
           onChange={(e) => setLinkType(e.target.value as 'image' | 'video')}
           aria-label="Link media type"
-          className="h-10 sm:h-9 px-2.5 text-xs bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent sm:w-28 cursor-pointer"
+          className="h-10 sm:h-9 px-2.5 text-xs bg-input border border-line-strong rounded-md text-ink focus:border-accent sm:w-28 cursor-pointer"
         >
           <option value="image">Photo URL</option>
           <option value="video">Video URL</option>
         </select>
         <div className="relative flex-1">
-          <Link2 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6B7280]" />
+          <Link2 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-subtle" />
           <input
             type="url"
             value={linkUrl}
@@ -209,15 +213,15 @@ export function MediaUploader({
                 handleAddLink();
               }
             }}
-            placeholder="Or paste https:// image, MP4, YouTube, or Vimeo link"
-            className="w-full h-10 sm:h-9 pl-8 pr-3 text-xs bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
+            placeholder="Or paste free YouTube, Shorts, Vimeo, Streamable, or https:// image/video link"
+            className="w-full h-10 sm:h-9 pl-8 pr-3 text-xs bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
           />
         </div>
         <button
           type="button"
           onClick={handleAddLink}
           disabled={remaining <= 0 || !linkUrl.trim()}
-          className="h-10 sm:h-9 px-3.5 text-xs font-medium text-accent border border-accent/40 rounded-md hover:bg-accent/10 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+          className="h-10 sm:h-9 px-3.5 text-xs font-medium text-accent border border-accent/40 rounded-md hover:bg-accent-bg/10 disabled:opacity-40 cursor-pointer whitespace-nowrap"
         >
           Add Link
         </button>
@@ -227,14 +231,14 @@ export function MediaUploader({
       {uploads.length > 0 && (
         <div className="space-y-2">
           {uploads.map((u) => (
-            <div key={u.id} className="rounded-md bg-[#0B0C0F] border border-white/[0.08] p-2.5">
+            <div key={u.id} className="rounded-md bg-input border border-line p-2.5">
               <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="truncate text-[#D1D5DB] pr-2">{u.name}</span>
+                <span className="truncate text-ink-soft pr-2">{u.name}</span>
                 <span className="font-mono tabular-nums text-accent">{u.percent}%</span>
               </div>
-              <div className="h-1 w-full rounded bg-white/10 overflow-hidden">
+              <div className="h-1 w-full rounded bg-hover-tint overflow-hidden">
                 <div
-                  className="h-full bg-accent transition-all duration-150"
+                  className="h-full bg-accent-bg transition-all duration-150"
                   style={{ width: `${u.percent}%` }}
                 />
               </div>
@@ -244,18 +248,8 @@ export function MediaUploader({
       )}
 
       {errorMsg && (
-        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 leading-relaxed space-y-1.5">
+        <div className="rounded-md border border-[var(--status-rose)]/35 bg-[var(--status-rose)]/10 p-3 text-xs text-[var(--status-rose)] leading-relaxed">
           <p>{errorMsg}</p>
-          {errorMsg.includes('Firebase Storage') && (
-            <a
-              href={FIREBASE_STORAGE_CONSOLE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block font-medium text-accent underline underline-offset-2 hover:text-accent-hover"
-            >
-              Open Firebase Storage Console →
-            </a>
-          )}
         </div>
       )}
 
@@ -267,25 +261,24 @@ export function MediaUploader({
             return (
               <div
                 key={`${media.url}-${idx}`}
-                className="group relative rounded-md overflow-hidden border border-white/10 bg-[#0B0C0F]"
+                className="group relative rounded-md overflow-hidden border border-line-strong bg-input"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#181B22]">
+                <div className="aspect-[4/3] w-full overflow-hidden bg-panel">
                   {media.type === 'image' ? (
-                    <img
+                    <SmartImage
                       src={media.url}
                       alt={media.name}
-                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
                   ) : embed ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center p-2 text-center bg-[#13151A]">
+                    <div className="flex h-full w-full flex-col items-center justify-center p-2 text-center bg-panel">
                       <Film className="h-5 w-5 text-accent" />
-                      <span className="mt-1 text-[11px] text-[#9CA3AF] truncate w-full">
+                      <span className="mt-1 text-[11px] text-ink-muted truncate w-full">
                         Video link
                       </span>
                     </div>
                   ) : (
-                    <video
+                    <SmartVideo
                       src={media.url}
                       muted
                       playsInline
@@ -294,8 +287,8 @@ export function MediaUploader({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-1 px-2 py-1.5 border-t border-white/[0.06] text-[11px]">
-                  <span className="inline-flex items-center gap-1 text-[#9CA3AF] truncate">
+                <div className="flex items-center justify-between gap-1 px-2 py-1.5 border-t border-line text-[11px]">
+                  <span className="inline-flex items-center gap-1 text-ink-muted truncate">
                     {media.type === 'video' ? (
                       <Film className="h-3 w-3 shrink-0 text-accent" />
                     ) : (
@@ -310,7 +303,7 @@ export function MediaUploader({
                         onClick={() => handleSetCover(idx)}
                         title="Set as cover photo"
                         aria-label="Set as cover photo"
-                        className="text-[#9CA3AF] hover:text-accent cursor-pointer p-0.5"
+                        className="text-ink-muted hover:text-accent cursor-pointer p-0.5"
                       >
                         <Star className="h-3.5 w-3.5" />
                       </button>
@@ -320,7 +313,7 @@ export function MediaUploader({
                       onClick={() => handleRemove(idx)}
                       title="Remove media"
                       aria-label="Remove media"
-                      className="text-[#9CA3AF] hover:text-rose-400 cursor-pointer"
+                      className="text-ink-muted hover:text-[var(--status-rose)] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

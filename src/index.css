@@ -8,28 +8,58 @@
   --color-obsidian: #0B0C0F;
   --color-graphite: #13151A;
   --color-slate-surface: #181B22;
+  --color-canvas: var(--theme-bg);
+  --color-panel: var(--theme-surface);
+  --color-input: var(--theme-input-bg);
+  --color-ink: var(--theme-text-effective);
+  --color-ink-soft: var(--theme-text-soft);
+  --color-ink-muted: var(--theme-text-muted);
+  --color-ink-subtle: var(--theme-text-subtle);
+  --color-line: var(--theme-border);
+  --color-line-strong: var(--theme-border-strong);
+  --color-hover-tint: var(--theme-hover-bg);
+  --color-on-accent: var(--theme-on-accent);
+  --color-on-whatsapp: var(--theme-on-whatsapp);
   --color-champagne: var(--theme-accent);
   --color-champagne-hover: var(--theme-accent-hover);
-  --color-accent: var(--theme-accent);
+  --color-accent: var(--theme-accent-text);
+  --color-accent-bg: var(--theme-accent);
   --color-accent-hover: var(--theme-accent-hover);
-  --color-store-name: var(--theme-store-name);
+  --color-store-name: var(--theme-store-name-effective);
   --color-whatsapp: var(--theme-whatsapp);
 }
 
 :root {
   --theme-bg: #0B0C0F;
   --theme-surface: #13151A;
+  --theme-input-bg: #0B0C0F;
   --theme-text: #F3F4F6;
+  --theme-text-effective: #F3F4F6;
+  --theme-text-soft: #D1D5DB;
+  --theme-text-muted: #9CA3AF;
+  --theme-text-subtle: #6B7280;
+  --theme-border: rgba(255, 255, 255, 0.08);
+  --theme-border-strong: rgba(255, 255, 255, 0.16);
+  --theme-hover-bg: rgba(255, 255, 255, 0.04);
   --theme-store-name: #F3F4F6;
+  --theme-store-name-effective: #F3F4F6;
   --theme-accent: #D4AF37;
+  --theme-accent-text: #D4AF37;
   --theme-accent-hover: #E5C55B;
+  --theme-on-accent: #0B0C0F;
   --theme-whatsapp: #25D366;
+  --theme-on-whatsapp: #052E16;
+  --status-amber: #FBBF24;
+  --status-sky: #38BDF8;
+  --status-emerald: #34D399;
+  --status-rose: #FB7185;
+  color-scheme: dark;
 }
 
 @layer base {
   html, body {
     background-color: var(--theme-bg);
-    color: var(--theme-text);
+    color: var(--theme-text-effective);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
@@ -42,6 +72,11 @@
     outline: 2px solid var(--theme-accent);
     outline-offset: 2px;
   }
+
+  select option {
+    background-color: var(--theme-surface);
+    color: var(--theme-text-effective);
+  }
 }
 
 .tabular-nums {
@@ -50,4 +85,15 @@
 
 .text-balance {
   text-wrap: balance;
+}
+
+.checkerboard-bg {
+  background-color: #d4d4d8;
+  background-image:
+    linear-gradient(45deg, #a1a1aa 25%, transparent 25%),
+    linear-gradient(-45deg, #a1a1aa 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #a1a1aa 75%),
+    linear-gradient(-45deg, transparent 75%, #a1a1aa 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }

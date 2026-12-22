@@ -41,6 +41,7 @@ export interface StoreSettings {
   currencySymbol: string;
   supportEmail: string;
   logoUrl: string;
+  logoBox: boolean;
   heroKicker: string;
   heroHeadline: string;
   heroSubtitle: string;
@@ -195,6 +196,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   currencySymbol: '$',
   supportEmail: 'arnob6785@gmail.com',
   logoUrl: DEFAULT_LOGO_PATH,
+  logoBox: true,
   heroKicker: 'Private Gaming Exchange · Escrow Protected',
   heroHeadline: 'Buy and sell rare gaming assets with complete certainty.',
   heroSubtitle: 'Verified game IDs, limited supercars, maxed X-Suits, instant UC and gem top-ups, and popularity bundles—backed by direct WhatsApp escrow.',

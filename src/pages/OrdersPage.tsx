@@ -106,7 +106,7 @@ export function OrdersPage({ onNavigate }: OrdersPageProps) {
 
   if (!authReady) {
     return (
-      <div className="mx-auto max-w-5xl px-5 sm:px-8 py-20 text-center text-sm text-[#9CA3AF]">
+      <div className="mx-auto max-w-5xl px-5 sm:px-8 py-20 text-center text-sm text-ink-muted">
         Loading account...
       </div>
     );
@@ -115,14 +115,14 @@ export function OrdersPage({ onNavigate }: OrdersPageProps) {
   if (!user) {
     return (
       <div className="mx-auto max-w-2xl px-5 sm:px-8 py-24 text-center">
-        <h1 className="font-display text-3xl font-semibold text-[#F3F4F6]">Track your orders</h1>
-        <p className="mt-3 text-sm text-[#9CA3AF]">
+        <h1 className="font-display text-3xl font-semibold text-ink">Track your orders</h1>
+        <p className="mt-3 text-sm text-ink-muted">
           Sign in with Google to view your private purchase history, delivery statuses, and WhatsApp order receipts.
         </p>
         <button
           type="button"
           onClick={() => void signIn()}
-          className="mt-7 px-6 py-3 text-sm font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover transition-colors cursor-pointer"
+          className="mt-7 px-6 py-3 text-sm font-semibold text-on-accent bg-accent-bg rounded-md hover:bg-accent-hover transition-colors cursor-pointer"
         >
           Sign In
         </button>
@@ -132,34 +132,34 @@ export function OrdersPage({ onNavigate }: OrdersPageProps) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 sm:px-8 py-12 lg:py-16">
-      <div className="pb-8 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="pb-8 border-b border-line flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#F3F4F6]">My orders</h1>
-          <p className="mt-2 text-sm text-[#9CA3AF]">
+          <h1 className="font-display text-3xl font-semibold text-ink">My orders</h1>
+          <p className="mt-2 text-sm text-ink-muted">
             Signed in as {user.email}
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate({ view: 'shop', category: 'all' })}
-          className="px-4 py-2 text-xs font-medium text-accent border border-accent/40 rounded-md hover:bg-accent/10 cursor-pointer self-start sm:self-auto"
+          className="px-4 py-2 text-xs font-medium text-accent border border-accent/40 rounded-md hover:bg-accent-bg/10 cursor-pointer self-start sm:self-auto"
         >
           Continue Shopping
         </button>
       </div>
 
       {loading ? (
-        <p className="py-12 text-sm text-[#9CA3AF]">Loading your orders...</p>
+        <p className="py-12 text-sm text-ink-muted">Loading your orders...</p>
       ) : orders.length === 0 ? (
-        <div className="mt-8 rounded-lg border border-white/[0.08] bg-[#13151A] p-8 sm:p-12 text-center">
-          <h2 className="font-display text-xl font-semibold text-[#F3F4F6]">No orders yet</h2>
-          <p className="mt-2 text-sm text-[#9CA3AF]">
+        <div className="mt-8 rounded-lg border border-line bg-panel p-8 sm:p-12 text-center">
+          <h2 className="font-display text-xl font-semibold text-ink">No orders yet</h2>
+          <p className="mt-2 text-sm text-ink-muted">
             Once you place an order from the marketplace, it will appear here with live status updates.
           </p>
           <button
             type="button"
             onClick={() => onNavigate({ view: 'shop', category: 'all' })}
-            className="mt-6 px-5 py-2.5 text-sm font-semibold text-[#0B0C0F] bg-accent hover:bg-accent-hover rounded-md cursor-pointer"
+            className="mt-6 px-5 py-2.5 text-sm font-semibold text-on-accent bg-accent-bg hover:bg-accent-hover rounded-md cursor-pointer"
           >
             Browse Marketplace
           </button>
@@ -183,29 +183,29 @@ export function OrdersPage({ onNavigate }: OrdersPageProps) {
             return (
               <div
                 key={order.id}
-                className="rounded-lg border border-white/[0.08] bg-[#13151A] p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
+                className="rounded-lg border border-line bg-panel p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
               >
                 <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CA3AF]">
-                    <span className="font-mono text-[#F3F4F6]">#{order.id.slice(0, 8).toUpperCase()}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                    <span className="font-mono text-ink">#{order.id.slice(0, 8).toUpperCase()}</span>
                     <span aria-hidden="true">·</span>
                     <span>{CATEGORY_META[order.category].label}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatDate(order.createdAt)}</span>
                   </div>
-                  <h3 className="font-display text-lg font-semibold text-[#F3F4F6]">
+                  <h3 className="font-display text-lg font-semibold text-ink">
                     {order.listingTitle}
                   </h3>
-                  <p className="text-xs text-[#9CA3AF]">
-                    Qty <span className="font-mono text-[#F3F4F6]">{order.quantity}</span>
-                    {' · '}Player UID <span className="font-mono text-[#F3F4F6]">{order.gamePlayerId}</span>
+                  <p className="text-xs text-ink-muted">
+                    Qty <span className="font-mono text-ink">{order.quantity}</span>
+                    {' · '}Player UID <span className="font-mono text-ink">{order.gamePlayerId}</span>
                     {' · '}{PAYMENT_METHOD_LABELS[order.paymentMethod]}
                   </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4 md:text-right">
                   <div>
-                    <p className="font-mono tabular-nums text-lg font-semibold text-[#F3F4F6]">
+                    <p className="font-mono tabular-nums text-lg font-semibold text-ink">
                       {formatMoney(order.totalAmount, settings.currencySymbol)}
                     </p>
                     <p className={`text-xs font-medium capitalize ${ORDER_STATUS_STYLE[order.status]}`}>
@@ -218,7 +218,7 @@ export function OrdersPage({ onNavigate }: OrdersPageProps) {
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#052E16] rounded-md hover:opacity-90 transition-opacity whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-on-whatsapp rounded-md hover:opacity-90 transition-opacity whitespace-nowrap"
                       style={{ backgroundColor: 'var(--theme-whatsapp)' }}
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
@@ -228,7 +228,7 @@ export function OrdersPage({ onNavigate }: OrdersPageProps) {
                       <button
                         type="button"
                         onClick={() => void handleCancelOrder(order.id)}
-                        className="px-3.5 py-2 text-xs font-medium text-[#9CA3AF] border border-white/10 rounded-md hover:text-rose-400 hover:border-rose-400/40 cursor-pointer whitespace-nowrap"
+                        className="px-3.5 py-2 text-xs font-medium text-ink-muted border border-line-strong rounded-md hover:text-[var(--status-rose)] hover:border-[var(--status-rose)]/40 cursor-pointer whitespace-nowrap"
                       >
                         Cancel
                       </button>

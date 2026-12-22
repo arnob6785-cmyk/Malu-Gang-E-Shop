@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Eye, EyeOff, Mail, Lock, User as UserIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { SmartImage } from './SmartMedia';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
@@ -81,21 +82,24 @@ export function AuthModal() {
       aria-label="Account sign in"
     >
       <div
-        className="w-full max-w-md rounded-lg border border-white/15 shadow-2xl overflow-hidden"
-        style={{ backgroundColor: 'var(--theme-surface)', color: 'var(--theme-text)' }}
+        className="w-full max-w-md rounded-lg border border-line-strong bg-panel text-ink shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
           <div className="flex items-center gap-2.5">
             {settings.logoUrl && (
-              <div className="bg-white rounded px-1.5 py-0.5 h-7 flex items-center">
-                <img
+              <div
+                className={`h-7 flex items-center shrink-0 ${
+                  settings.logoBox ? 'bg-white rounded px-1.5 py-0.5' : ''
+                }`}
+              >
+                <SmartImage
                   src={settings.logoUrl}
-                  alt={settings.storeName}
-                  className="h-5 w-auto object-contain"
+                  alt={settings.storeName || 'Store logo'}
+                  className={`${settings.logoBox ? 'h-5' : 'h-7'} w-auto object-contain`}
                 />
               </div>
             )}
-            <h2 className="font-display text-lg font-semibold">
+            <h2 className="font-display text-lg font-semibold text-ink">
               {mode === 'signin'
                 ? 'Sign In'
                 : mode === 'signup'
@@ -107,7 +111,7 @@ export function AuthModal() {
             type="button"
             onClick={closeAuthModal}
             aria-label="Close sign in dialog"
-            className="h-8 w-8 inline-flex items-center justify-center rounded text-[#9CA3AF] hover:text-white cursor-pointer"
+            className="h-8 w-8 inline-flex items-center justify-center rounded text-ink-muted hover:text-ink cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -115,14 +119,14 @@ export function AuthModal() {
 
         <div className="p-6 space-y-5">
           {mode !== 'reset' && (
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-black/30 border border-white/[0.08]">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-input border border-line">
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
                 className={`py-2 text-xs font-medium rounded transition-colors cursor-pointer ${
                   mode === 'signin'
-                    ? 'bg-white/10 text-white'
-                    : 'text-[#9CA3AF] hover:text-white'
+                    ? 'bg-hover-tint text-ink border border-line'
+                    : 'text-ink-muted hover:text-ink border border-transparent'
                 }`}
               >
                 Sign In
@@ -132,8 +136,8 @@ export function AuthModal() {
                 onClick={() => switchMode('signup')}
                 className={`py-2 text-xs font-medium rounded transition-colors cursor-pointer ${
                   mode === 'signup'
-                    ? 'bg-white/10 text-white'
-                    : 'text-[#9CA3AF] hover:text-white'
+                    ? 'bg-hover-tint text-ink border border-line'
+                    : 'text-ink-muted hover:text-ink border border-transparent'
                 }`}
               >
                 Create Account
@@ -148,7 +152,7 @@ export function AuthModal() {
                 type="button"
                 disabled={busy}
                 onClick={() => void handleGoogle()}
-                className="w-full h-11 px-4 rounded-md bg-white text-[#111827] text-sm font-medium flex items-center justify-center gap-2.5 hover:bg-gray-100 disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full h-11 px-4 rounded-md bg-white border border-line-strong text-[#111827] text-sm font-medium flex items-center justify-center gap-2.5 hover:bg-gray-100 disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -171,10 +175,10 @@ export function AuthModal() {
                 Continue with Google
               </button>
 
-              <div className="flex items-center gap-3 text-xs text-[#6B7280]">
-                <span className="h-px flex-1 bg-white/10" />
+              <div className="flex items-center gap-3 text-xs text-ink-subtle">
+                <span className="h-px flex-1 bg-[var(--theme-border-strong)]" />
                 <span>or with email</span>
-                <span className="h-px flex-1 bg-white/10" />
+                <span className="h-px flex-1 bg-[var(--theme-border-strong)]" />
               </div>
             </>
           )}
@@ -182,9 +186,9 @@ export function AuthModal() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1.5">Full Name</label>
+                <label className="block text-xs text-ink-muted mb-1.5">Full Name</label>
                 <div className="relative">
-                  <UserIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7280]" />
+                  <UserIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-subtle" />
                   <input
                     type="text"
                     required
@@ -192,16 +196,16 @@ export function AuthModal() {
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
                     maxLength={80}
-                    className="w-full h-10 pl-9 pr-3 text-sm bg-black/35 border border-white/10 rounded-md text-white placeholder:text-[#6B7280]"
+                    className="w-full h-10 pl-9 pr-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs text-[#9CA3AF] mb-1.5">Email / Gmail</label>
+              <label className="block text-xs text-ink-muted mb-1.5">Email / Gmail</label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7280]" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-subtle" />
                 <input
                   type="email"
                   required
@@ -209,7 +213,7 @@ export function AuthModal() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@gmail.com"
                   autoComplete="email"
-                  className="w-full h-10 pl-9 pr-3 text-sm bg-black/35 border border-white/10 rounded-md text-white placeholder:text-[#6B7280]"
+                  className="w-full h-10 pl-9 pr-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                 />
               </div>
             </div>
@@ -217,20 +221,19 @@ export function AuthModal() {
             {mode !== 'reset' && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs text-[#9CA3AF]">Password</label>
+                  <label className="block text-xs text-ink-muted">Password</label>
                   {mode === 'signin' && (
                     <button
                       type="button"
                       onClick={() => switchMode('reset')}
-                      className="text-xs hover:underline cursor-pointer"
-                      style={{ color: 'var(--theme-accent)' }}
+                      className="text-xs text-accent hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7280]" />
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-subtle" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
@@ -238,13 +241,13 @@ export function AuthModal() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    className="w-full h-10 pl-9 pr-10 text-sm bg-black/35 border border-white/10 rounded-md text-white placeholder:text-[#6B7280]"
+                    className="w-full h-10 pl-9 pr-10 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-white cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -253,17 +256,16 @@ export function AuthModal() {
             )}
 
             {errorMsg && (
-              <p className="text-xs text-rose-400 leading-relaxed">{errorMsg}</p>
+              <p className="text-xs text-[var(--status-rose)] leading-relaxed">{errorMsg}</p>
             )}
             {infoMsg && (
-              <p className="text-xs text-emerald-400 leading-relaxed">{infoMsg}</p>
+              <p className="text-xs text-[var(--status-emerald)] leading-relaxed">{infoMsg}</p>
             )}
 
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-11 rounded-md text-sm font-semibold text-[#0B0C0F] disabled:opacity-50 transition-opacity hover:opacity-90 cursor-pointer"
-              style={{ backgroundColor: 'var(--theme-accent)' }}
+              className="w-full h-11 rounded-md text-sm font-semibold bg-accent-bg text-on-accent disabled:opacity-50 transition-colors hover:bg-accent-hover cursor-pointer"
             >
               {busy
                 ? 'Please wait...'
@@ -279,7 +281,7 @@ export function AuthModal() {
             <button
               type="button"
               onClick={() => switchMode('signin')}
-              className="w-full text-center text-xs text-[#9CA3AF] hover:text-white cursor-pointer"
+              className="w-full text-center text-xs text-ink-muted hover:text-ink cursor-pointer"
             >
               Back to Sign In
             </button>

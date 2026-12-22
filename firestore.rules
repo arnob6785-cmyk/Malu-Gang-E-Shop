@@ -47,12 +47,17 @@ service cloud.firestore {
       return arr is list && arr.size() <= 8 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
     }
 
+    function isValidMediaRef(url) {
+      return url is string && url.size() <= 140 && url.matches('^fsmedia://[a-zA-Z0-9_\\-]+$');
+    }
+
     function isValidOptionalUrl(url) {
       return url is string && url.size() <= 600 && (
         url.size() == 0 ||
         url.matches('^https://.*') ||
         url.matches('^/src/assets/.*') ||
-        url.matches('^/assets/.*')
+        url.matches('^/assets/.*') ||
+        isValidMediaRef(url)
       );
     }
 
@@ -66,11 +71,35 @@ service cloud.firestore {
           arr[0] is map
           && arr[0].keys().hasAll(['url', 'type', 'name'])
           && arr[0].keys().hasOnly(['url', 'type', 'name'])
-          && arr[0].url is string && arr[0].url.size() <= 600 && (arr[0].url.matches('^https://.*') || arr[0].url.matches('^/src/assets/.*'))
+          && arr[0].url is string && arr[0].url.size() <= 600 && (
+            arr[0].url.matches('^https://.*') ||
+            arr[0].url.matches('^/src/assets/.*') ||
+            isValidMediaRef(arr[0].url)
+          )
           && arr[0].type in ['image', 'video']
           && arr[0].name is string && arr[0].name.size() <= 120
         )
       );
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['dataUrl', 'mimeType', 'name', 'sizeBytes', 'ownerUid', 'isPublic', 'createdAt'])
+        && data.keys().hasOnly(['dataUrl', 'mimeType', 'name', 'sizeBytes', 'ownerUid', 'isPublic', 'createdAt'])
+        && data.dataUrl is string && data.dataUrl.size() >= 30 && data.dataUrl.size() <= 920000
+        && data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 40
+        && (
+          (data.mimeType == 'image/webp' && data.dataUrl[0:23] == 'data:image/webp;base64,') ||
+          (data.mimeType == 'image/jpeg' && data.dataUrl[0:23] == 'data:image/jpeg;base64,') ||
+          (data.mimeType == 'image/png' && data.dataUrl[0:22] == 'data:image/png;base64,') ||
+          (isAdmin() && data.mimeType == 'image/svg+xml' && data.dataUrl[0:26] == 'data:image/svg+xml;base64,') ||
+          (data.mimeType == 'video/mp4' && data.dataUrl[0:22] == 'data:video/mp4;base64,') ||
+          (data.mimeType == 'video/webm' && data.dataUrl[0:23] == 'data:video/webm;base64,')
+        )
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.sizeBytes is number && data.sizeBytes > 0 && data.sizeBytes <= 700000
+        && isValidId(data.ownerUid)
+        && data.isPublic is bool
+        && data.createdAt is timestamp;
     }
 
     // ---------- Validation Blueprints ----------
@@ -78,7 +107,7 @@ service cloud.firestore {
       return data.keys().hasAll(['storeName', 'tagline', 'whatsappNumber', 'currencySymbol', 'supportEmail', 'updatedAt'])
         && data.keys().hasOnly([
           'storeName', 'tagline', 'whatsappNumber', 'currencySymbol', 'supportEmail', 'updatedAt',
-          'logoUrl', 'heroKicker', 'heroHeadline', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
+          'logoUrl', 'logoBox', 'heroKicker', 'heroHeadline', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
           'categoriesHeading', 'categoriesSubtitle', 'featuredHeading', 'featuredSubtitle',
           'processHeading', 'processSubtitle', 'accentColor', 'backgroundColor',
           'surfaceColor', 'textColor', 'storeNameColor', 'whatsappColor',
@@ -90,6 +119,7 @@ service cloud.firestore {
         && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
         && data.supportEmail is string && data.supportEmail.size() >= 5 && data.supportEmail.size() <= 120
         && (!('logoUrl' in data) || isValidOptionalUrl(data.logoUrl))
+        && (!('logoBox' in data) || data.logoBox is bool)
         && (!('heroKicker' in data) || (data.heroKicker is string && data.heroKicker.size() <= 120))
         && (!('heroHeadline' in data) || (data.heroHeadline is string && data.heroHeadline.size() <= 140))
         && (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 280))
@@ -370,6 +400,30 @@ service cloud.firestore {
         && isAdmin();
       allow update: if false;
       allow delete: if isVerifiedUser() && isValidId(adminId) && isAdmin();
+    }
+
+    // ---------- Free Firestore Media Assets (Spark Plan) ----------
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId) && (
+        resource.data.isPublic == true ||
+        (isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin()))
+      );
+      allow list: if isVerifiedUser() && isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(mediaId)
+        && isValidMediaAsset(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (incoming().isPublic == false || isAdmin());
+      allow update: if isVerifiedUser()
+        && isValidId(mediaId)
+        && isAdmin()
+        && isValidMediaAsset(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isVerifiedUser() && isValidId(mediaId) && (
+        isAdmin() || existing().ownerUid == request.auth.uid
+      );
     }
   }
 }

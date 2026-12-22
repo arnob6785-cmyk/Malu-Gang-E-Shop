@@ -46,12 +46,15 @@ import { auth, BOOTSTRAP_ADMIN_EMAIL, db, handleFirestoreError, OperationType } 
 import { STARTER_CATALOG } from '../data/seedCatalog';
 import { IMAGE_MAP } from '../lib/images';
 import {
-  FIREBASE_STORAGE_CONSOLE_URL,
   getVideoEmbedUrl,
+  isAllowedMediaUrl,
+  isFsMediaUrl,
+  markMediaPublic,
   normalizeMediaList,
   uploadProductMedia,
 } from '../lib/storage';
 import { MediaUploader } from '../components/MediaUploader';
+import { SmartImage, SmartVideo } from '../components/SmartMedia';
 import {
   clampString,
   formatDate,
@@ -172,6 +175,7 @@ export function AdminPage() {
   const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol);
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail);
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
+  const [logoBox, setLogoBox] = useState(settings.logoBox);
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoError, setLogoError] = useState('');
   const [heroKicker, setHeroKicker] = useState(settings.heroKicker);
@@ -206,6 +210,7 @@ export function AdminPage() {
     setCurrencySymbol(settings.currencySymbol);
     setSupportEmail(settings.supportEmail);
     setLogoUrl(settings.logoUrl);
+    setLogoBox(settings.logoBox);
     setHeroKicker(settings.heroKicker);
     setHeroHeadline(settings.heroHeadline);
     setHeroSubtitle(settings.heroSubtitle);
@@ -622,6 +627,8 @@ export function AdminPage() {
   const handlePublishSellRequest = async (req: SellRequest) => {
     if (!user || !isAdmin) return;
     try {
+      await markMediaPublic(req.media.map((m) => m.url));
+
       await addDoc(collection(db, 'listings'), {
         title: clampString(req.title, 100),
         category: req.category,
@@ -665,9 +672,15 @@ export function AdminPage() {
     }
     setLogoUploading(true);
     try {
-      const uploaded = await uploadProductMedia({ file, userId: user.uid });
+      const uploaded = await uploadProductMedia({
+        file,
+        userId: user.uid,
+        isPublic: true,
+        purpose: 'logo',
+      });
       setLogoUrl(uploaded.url);
-      notify('Logo uploaded. Click Save Settings to apply it.', 'success');
+      setLogoBox(false);
+      notify('Logo uploaded free (transparent background supported). Click Save All Store Settings to apply it.', 'success');
     } catch (err) {
       setLogoError(err instanceof Error ? err.message : 'Logo upload failed.');
     } finally {
@@ -681,7 +694,7 @@ export function AdminPage() {
     if (!file || !user) return;
     setVideoError('');
     if (!file.type.startsWith('video/')) {
-      setVideoError('Please choose an MP4, WebM, or MOV video file.');
+      setVideoError('Please choose an MP4 or WebM clip under 650 KB, or paste a free YouTube / Vimeo link below.');
       return;
     }
     setVideoUploading(true);
@@ -690,10 +703,12 @@ export function AdminPage() {
       const uploaded = await uploadProductMedia({
         file,
         userId: user.uid,
+        isPublic: true,
+        purpose: 'product',
         onProgress: (pct) => setVideoUploadPct(pct),
       });
       setShowcaseVideoUrl(uploaded.url);
-      notify('Video uploaded. Click Save All Store Settings to publish it on the homepage.', 'success');
+      notify('Video clip uploaded free. Click Save All Store Settings to publish it on the homepage.', 'success');
     } catch (err) {
       setVideoError(err instanceof Error ? err.message : 'Video upload failed.');
     } finally {
@@ -710,6 +725,20 @@ export function AdminPage() {
     setWhatsappColor(DEFAULT_STORE_SETTINGS.whatsappColor);
   };
 
+  const applyLightThemePreset = () => {
+    setBackgroundColor('#FFFFFF');
+    setSurfaceColor('#F4F4F5');
+    setTextColor('#111827');
+    setStoreNameColor('#111827');
+  };
+
+  const applyDarkThemePreset = () => {
+    setBackgroundColor('#0B0C0F');
+    setSurfaceColor('#13151A');
+    setTextColor('#F3F4F6');
+    setStoreNameColor('#F3F4F6');
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedWa = whatsappNumber.replace(/\D/g, '');
@@ -718,23 +747,13 @@ export function AdminPage() {
       return;
     }
     const cleanLogo = logoUrl.trim();
-    if (
-      cleanLogo &&
-      !cleanLogo.startsWith('https://') &&
-      !cleanLogo.startsWith('/assets/') &&
-      !cleanLogo.startsWith('/src/assets/')
-    ) {
-      notify('Logo URL must start with https:// or /assets/.', 'error');
+    if (cleanLogo && !isAllowedMediaUrl(cleanLogo)) {
+      notify('Logo must be an uploaded image or a URL starting with https:// or /assets/.', 'error');
       return;
     }
     const cleanVideo = showcaseVideoUrl.trim();
-    if (
-      cleanVideo &&
-      !cleanVideo.startsWith('https://') &&
-      !cleanVideo.startsWith('/assets/') &&
-      !cleanVideo.startsWith('/src/assets/')
-    ) {
-      notify('Showcase video URL must start with https://.', 'error');
+    if (cleanVideo && !isAllowedMediaUrl(cleanVideo)) {
+      notify('Showcase video must be an uploaded clip or a URL starting with https://.', 'error');
       return;
     }
     const validHex = (val: string, fallback: string) =>
@@ -749,6 +768,7 @@ export function AdminPage() {
         currencySymbol: clampString(currencySymbol, 8) || '$',
         supportEmail: clampString(supportEmail, 120),
         logoUrl: clampString(cleanLogo, 600),
+        logoBox: Boolean(logoBox),
         heroKicker: clampString(heroKicker, 120),
         heroHeadline: clampString(heroHeadline, 140),
         heroSubtitle: clampString(heroSubtitle, 280),
@@ -781,7 +801,7 @@ export function AdminPage() {
   };
 
   if (!authReady) {
-    return <div className="p-16 text-center text-sm text-[#9CA3AF]">Checking credentials...</div>;
+    return <div className="p-16 text-center text-sm text-ink-muted">Checking credentials...</div>;
   }
 
   const handleRefreshVerification = async () => {
@@ -807,14 +827,14 @@ export function AdminPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-6 py-24 text-center">
-        <h1 className="font-display text-3xl font-semibold text-[#F3F4F6]">Admin console</h1>
-        <p className="mt-3 text-sm text-[#9CA3AF]">
+        <h1 className="font-display text-3xl font-semibold text-ink">Admin console</h1>
+        <p className="mt-3 text-sm text-ink-muted">
           Sign in with your administrator email and password or Google account to control listings, orders, sell requests, revenue, branding, and WhatsApp settings.
         </p>
         <button
           type="button"
           onClick={() => void signIn()}
-          className="mt-7 px-6 py-3 text-sm font-semibold text-[#0B0C0F] bg-accent hover:bg-accent-hover rounded-md cursor-pointer"
+          className="mt-7 px-6 py-3 text-sm font-semibold text-on-accent bg-accent-bg hover:bg-accent-hover rounded-md cursor-pointer"
         >
           Sign In
         </button>
@@ -829,17 +849,17 @@ export function AdminPage() {
     if (isUnverifiedAdminEmail) {
       return (
         <div className="mx-auto max-w-xl px-6 py-24 text-center">
-          <h1 className="font-display text-3xl font-semibold text-[#F3F4F6]">
+          <h1 className="font-display text-3xl font-semibold text-ink">
             Verify your admin email
           </h1>
-          <p className="mt-3 text-sm text-[#9CA3AF]">
-            You are signed in as <span className="text-[#F3F4F6]">{user.email}</span>. For security, please confirm the verification link sent to your inbox before accessing the admin console.
+          <p className="mt-3 text-sm text-ink-muted">
+            You are signed in as <span className="text-ink">{user.email}</span>. For security, please confirm the verification link sent to your inbox before accessing the admin console.
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => void resendVerification()}
-              className="px-5 py-2.5 text-sm font-semibold text-[#0B0C0F] bg-accent hover:bg-accent-hover rounded-md cursor-pointer"
+              className="px-5 py-2.5 text-sm font-semibold text-on-accent bg-accent-bg hover:bg-accent-hover rounded-md cursor-pointer"
             >
               Send Verification Email
             </button>
@@ -847,19 +867,19 @@ export function AdminPage() {
               type="button"
               disabled={checkingVerification}
               onClick={() => void handleRefreshVerification()}
-              className="px-5 py-2.5 text-sm font-medium text-[#F3F4F6] border border-[#2C313A] rounded-md hover:border-[#4B5563] cursor-pointer disabled:opacity-60"
+              className="px-5 py-2.5 text-sm font-medium text-ink border border-line-strong rounded-md hover:bg-hover-tint cursor-pointer disabled:opacity-60"
             >
               {checkingVerification ? 'Checking...' : "I've Verified — Refresh"}
             </button>
             <button
               type="button"
               onClick={() => void logOut()}
-              className="px-4 py-2.5 text-sm font-medium text-[#9CA3AF] hover:text-[#F3F4F6] cursor-pointer"
+              className="px-4 py-2.5 text-sm font-medium text-ink-muted hover:text-ink cursor-pointer"
             >
               Sign Out
             </button>
           </div>
-          <p className="mt-5 text-xs text-[#6B7280]">
+          <p className="mt-5 text-xs text-ink-subtle">
             Tip: Signing in with Continue with Google using {BOOTSTRAP_ADMIN_EMAIL} verifies automatically.
           </p>
         </div>
@@ -868,14 +888,14 @@ export function AdminPage() {
 
     return (
       <div className="mx-auto max-w-xl px-6 py-24 text-center">
-        <h1 className="font-display text-3xl font-semibold text-[#F3F4F6]">Access restricted</h1>
-        <p className="mt-3 text-sm text-[#9CA3AF]">
+        <h1 className="font-display text-3xl font-semibold text-ink">Access restricted</h1>
+        <p className="mt-3 text-sm text-ink-muted">
           Your account ({user.email}) does not have administrator permissions for this console.
         </p>
         <button
           type="button"
           onClick={() => void logOut()}
-          className="mt-6 px-5 py-2.5 text-sm font-medium text-[#F3F4F6] border border-[#2C313A] rounded-md hover:border-[#4B5563] cursor-pointer"
+          className="mt-6 px-5 py-2.5 text-sm font-medium text-ink border border-line-strong rounded-md hover:bg-hover-tint cursor-pointer"
         >
           Switch Account
         </button>
@@ -917,7 +937,7 @@ export function AdminPage() {
         {/* Sidebar (horizontal scrollable tabs on mobile) */}
         <aside className="lg:w-60 shrink-0">
           <div className="lg:sticky lg:top-24">
-            <p className="hidden lg:block px-3 pb-3 text-xs font-medium text-[#6B7280]">Admin Console</p>
+            <p className="hidden lg:block px-3 pb-3 text-xs font-medium text-ink-subtle">Admin Console</p>
             <div className="flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto pb-2 lg:pb-0 -mx-1 px-1">
               {navButtons.map((btn) => {
                 const active = tab === btn.id;
@@ -928,8 +948,8 @@ export function AdminPage() {
                     onClick={() => setTab(btn.id)}
                     className={`shrink-0 lg:w-full flex items-center justify-between gap-2.5 px-3.5 lg:px-3 py-2.5 text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-[#13151A] text-accent border border-accent/30'
-                        : 'text-[#9CA3AF] border border-white/[0.06] lg:border-transparent hover:text-[#F3F4F6] hover:bg-white/[0.03]'
+                        ? 'bg-panel text-accent border border-accent/35'
+                        : 'text-ink-muted border border-line lg:border-transparent hover:text-ink hover:bg-hover-tint'
                     }`}
                   >
                     <span className="flex items-center gap-2 whitespace-nowrap">
@@ -937,7 +957,7 @@ export function AdminPage() {
                       {btn.label}
                     </span>
                     {typeof btn.count === 'number' && btn.count > 0 && (
-                      <span className="font-mono tabular-nums text-[11px] sm:text-xs text-[#6B7280]">
+                      <span className="font-mono tabular-nums text-[11px] sm:text-xs text-ink-subtle">
                         {btn.count}
                       </span>
                     )}
@@ -951,12 +971,12 @@ export function AdminPage() {
         {/* Main Panel */}
         <div className="flex-1 min-w-0">
           {/* Header Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-white/[0.08] mb-6 sm:mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-line mb-6 sm:mb-8">
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#F3F4F6]">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
                 {navButtons.find((n) => n.id === tab)?.label}
               </h1>
-              <p className="mt-1 text-xs text-[#6B7280]">
+              <p className="mt-1 text-xs text-ink-subtle">
                 Signed in as {user.email}
               </p>
             </div>
@@ -966,7 +986,7 @@ export function AdminPage() {
                   type="button"
                   onClick={() => void handleSeedCatalog()}
                   disabled={seeding}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-accent border border-accent/40 rounded-md hover:bg-accent/10 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-accent border border-accent/40 rounded-md hover:bg-accent-bg/10 cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {seeding ? 'Loading Catalog...' : 'Load Starter Catalog'}
@@ -975,7 +995,7 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex items-center gap-2 px-4 py-2.5 sm:py-2 text-xs font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2.5 sm:py-2 text-xs font-semibold text-on-accent bg-accent-bg rounded-md hover:bg-accent-hover cursor-pointer whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 Add Listing
@@ -984,32 +1004,32 @@ export function AdminPage() {
           </div>
 
           {loading ? (
-            <div className="py-12 text-sm text-[#9CA3AF]">Loading console data...</div>
+            <div className="py-12 text-sm text-ink-muted">Loading console data...</div>
           ) : tab === 'overview' ? (
             <div className="space-y-8">
               {/* 4-Column KPI Row */}
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                <div className="p-4 sm:p-5 rounded-lg bg-[#13151A] border border-white/[0.08]">
-                  <p className="text-xs text-[#9CA3AF]">Confirmed Revenue</p>
+                <div className="p-4 sm:p-5 rounded-lg bg-panel border border-line">
+                  <p className="text-xs text-ink-muted">Confirmed Revenue</p>
                   <p className="mt-2 font-mono tabular-nums text-xl sm:text-2xl font-semibold text-accent">
                     {formatMoney(metrics.confirmedRevenue, settings.currencySymbol)}
                   </p>
                 </div>
-                <div className="p-5 rounded-lg bg-[#13151A] border border-white/[0.08]">
-                  <p className="text-xs text-[#9CA3AF]">Pending Revenue</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-semibold text-[#F3F4F6]">
+                <div className="p-4 sm:p-5 rounded-lg bg-panel border border-line">
+                  <p className="text-xs text-ink-muted">Pending Revenue</p>
+                  <p className="mt-2 font-mono tabular-nums text-xl sm:text-2xl font-semibold text-ink">
                     {formatMoney(metrics.pendingRevenue, settings.currencySymbol)}
                   </p>
                 </div>
-                <div className="p-5 rounded-lg bg-[#13151A] border border-white/[0.08]">
-                  <p className="text-xs text-[#9CA3AF]">Active Listings</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-semibold text-[#F3F4F6]">
+                <div className="p-4 sm:p-5 rounded-lg bg-panel border border-line">
+                  <p className="text-xs text-ink-muted">Active Listings</p>
+                  <p className="mt-2 font-mono tabular-nums text-xl sm:text-2xl font-semibold text-ink">
                     {metrics.activeListingsCount}
                   </p>
                 </div>
-                <div className="p-5 rounded-lg bg-[#13151A] border border-white/[0.08]">
-                  <p className="text-xs text-[#9CA3AF]">Pending Sell Requests</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-semibold text-[#F3F4F6]">
+                <div className="p-4 sm:p-5 rounded-lg bg-panel border border-line">
+                  <p className="text-xs text-ink-muted">Pending Sell Requests</p>
+                  <p className="mt-2 font-mono tabular-nums text-xl sm:text-2xl font-semibold text-ink">
                     {metrics.pendingRequestsCount}
                   </p>
                 </div>
@@ -1017,21 +1037,22 @@ export function AdminPage() {
 
               {/* Charts */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <div className="p-6 rounded-lg bg-[#13151A] border border-white/[0.08]">
-                  <h2 className="font-display text-base font-semibold text-[#F3F4F6] mb-5">
+                <div className="p-5 sm:p-6 rounded-lg bg-panel border border-line">
+                  <h2 className="font-display text-base font-semibold text-ink mb-5">
                     Revenue by category
                   </h2>
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={metrics.categoryChart}>
-                        <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                        <XAxis dataKey="name" stroke="#9CA3AF" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#9CA3AF" fontSize={12} tickLine={false} axisLine={false} />
+                        <CartesianGrid stroke="var(--theme-border)" vertical={false} />
+                        <XAxis dataKey="name" stroke="var(--theme-text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="var(--theme-text-muted)" fontSize={12} tickLine={false} axisLine={false} />
                         <Tooltip
-                          cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                          cursor={{ fill: 'var(--theme-hover-bg)' }}
                           contentStyle={{
-                            background: '#0B0C0F',
-                            border: '1px solid rgba(255,255,255,0.12)',
+                            background: 'var(--theme-surface)',
+                            border: '1px solid var(--theme-border-strong)',
+                            color: 'var(--theme-text-effective)',
                             borderRadius: 6,
                             fontSize: 12,
                           }}
@@ -1043,25 +1064,26 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                <div className="p-5 sm:p-6 rounded-lg bg-[#13151A] border border-white/[0.08]">
-                  <h2 className="font-display text-base font-semibold text-[#F3F4F6] mb-5">
+                <div className="p-5 sm:p-6 rounded-lg bg-panel border border-line">
+                  <h2 className="font-display text-base font-semibold text-ink mb-5">
                     Confirmed revenue trend
                   </h2>
                   <div className="h-64 w-full">
                     {metrics.trendChart.length === 0 ? (
-                      <div className="h-full flex items-center justify-center text-sm text-[#6B7280] text-center">
+                      <div className="h-full flex items-center justify-center text-sm text-ink-subtle text-center">
                         Confirm or deliver an order to populate trend data.
                       </div>
                     ) : (
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={metrics.trendChart}>
-                          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                          <XAxis dataKey="date" stroke="#9CA3AF" fontSize={12} tickLine={false} axisLine={false} />
-                          <YAxis stroke="#9CA3AF" fontSize={12} tickLine={false} axisLine={false} />
+                          <CartesianGrid stroke="var(--theme-border)" vertical={false} />
+                          <XAxis dataKey="date" stroke="var(--theme-text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                          <YAxis stroke="var(--theme-text-muted)" fontSize={12} tickLine={false} axisLine={false} />
                           <Tooltip
                             contentStyle={{
-                              background: '#0B0C0F',
-                              border: '1px solid rgba(255,255,255,0.12)',
+                              background: 'var(--theme-surface)',
+                              border: '1px solid var(--theme-border-strong)',
+                              color: 'var(--theme-text-effective)',
                               borderRadius: 6,
                               fontSize: 12,
                             }}
@@ -1083,9 +1105,9 @@ export function AdminPage() {
               </div>
 
               {/* Recent Orders */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] overflow-hidden">
-                <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
-                  <h2 className="font-display text-base font-semibold text-[#F3F4F6]">Recent orders</h2>
+              <div className="rounded-lg bg-panel border border-line overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 border-b border-line flex items-center justify-between">
+                  <h2 className="font-display text-base font-semibold text-ink">Recent orders</h2>
                   <button
                     type="button"
                     onClick={() => setTab('orders')}
@@ -1095,11 +1117,11 @@ export function AdminPage() {
                   </button>
                 </div>
                 {orders.length === 0 ? (
-                  <p className="p-6 text-sm text-[#6B7280]">No orders placed yet.</p>
+                  <p className="p-6 text-sm text-ink-subtle">No orders placed yet.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="border-b border-white/[0.06] text-xs text-[#9CA3AF]">
+                      <thead className="border-b border-line text-xs text-ink-muted">
                         <tr>
                           <th className="py-3 px-6 font-medium">Order</th>
                           <th className="py-3 px-4 font-medium">Buyer</th>
@@ -1108,20 +1130,20 @@ export function AdminPage() {
                           <th className="py-3 px-6 font-medium text-right">Total</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/[0.06]">
+                      <tbody className="divide-y divide-line">
                         {orders.slice(0, 6).map((o) => (
-                          <tr key={o.id} className="hover:bg-white/[0.02]">
-                            <td className="py-3 px-6 font-mono text-xs text-[#D1D5DB]">
+                          <tr key={o.id} className="hover:bg-hover-tint">
+                            <td className="py-3 px-6 font-mono text-xs text-ink-soft">
                               #{o.id.slice(0, 8).toUpperCase()}
                             </td>
-                            <td className="py-3 px-4 text-[#F3F4F6]">{o.buyerName}</td>
-                            <td className="py-3 px-4 text-[#9CA3AF] truncate max-w-[240px]">
+                            <td className="py-3 px-4 text-ink">{o.buyerName}</td>
+                            <td className="py-3 px-4 text-ink-muted truncate max-w-[240px]">
                               {o.listingTitle}
                             </td>
                             <td className={`py-3 px-4 text-xs capitalize ${ORDER_STATUS_STYLE[o.status]}`}>
                               {o.status}
                             </td>
-                            <td className="py-3 px-6 font-mono tabular-nums text-right text-[#F3F4F6]">
+                            <td className="py-3 px-6 font-mono tabular-nums text-right text-ink">
                               {formatMoney(o.totalAmount, settings.currencySymbol)}
                             </td>
                           </tr>
@@ -1133,17 +1155,17 @@ export function AdminPage() {
               </div>
             </div>
           ) : tab === 'inventory' ? (
-            <div className="rounded-lg bg-[#13151A] border border-white/[0.08] overflow-hidden">
+            <div className="rounded-lg bg-panel border border-line overflow-hidden">
               {allListings.length === 0 ? (
                 <div className="p-12 text-center">
-                  <p className="text-sm text-[#9CA3AF]">
+                  <p className="text-sm text-ink-muted">
                     Your catalog is currently empty. Add your first item or load the starter showcase.
                   </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-white/[0.08] text-xs text-[#9CA3AF]">
+                    <thead className="border-b border-line text-xs text-ink-muted">
                       <tr>
                         <th className="py-3.5 px-5 font-medium">Item</th>
                         <th className="py-3.5 px-4 font-medium">Category</th>
@@ -1153,24 +1175,24 @@ export function AdminPage() {
                         <th className="py-3.5 px-5 font-medium text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-line">
                       {allListings.map((item) => (
-                        <tr key={item.id} className="hover:bg-white/[0.02]">
+                        <tr key={item.id} className="hover:bg-hover-tint">
                           <td className="py-3.5 px-5">
-                            <p className="font-medium text-[#F3F4F6] max-w-[260px] truncate">{item.title}</p>
-                            <p className="text-xs text-[#6B7280]">
+                            <p className="font-medium text-ink max-w-[260px] truncate">{item.title}</p>
+                            <p className="text-xs text-ink-subtle">
                               {item.game}
                               {item.featured ? ' · Featured' : ''}
                               {item.media.length > 0 ? ` · ${item.media.length} media` : ''}
                             </p>
                           </td>
-                          <td className="py-3.5 px-4 text-xs text-[#9CA3AF]">
+                          <td className="py-3.5 px-4 text-xs text-ink-muted">
                             {CATEGORY_META[item.category].label}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#F3F4F6]">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-ink">
                             {formatMoney(item.price, settings.currencySymbol)}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#D1D5DB]">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums text-ink-soft">
                             {item.stock}
                           </td>
                           <td className={`py-3.5 px-4 text-xs capitalize ${LISTING_STATUS_STYLE[item.status]}`}>
@@ -1182,7 +1204,7 @@ export function AdminPage() {
                                 type="button"
                                 onClick={() => openEditModal(item)}
                                 aria-label="Edit listing"
-                                className="h-8 w-8 inline-flex items-center justify-center rounded text-[#9CA3AF] hover:text-accent hover:bg-white/5 cursor-pointer"
+                                className="h-8 w-8 inline-flex items-center justify-center rounded text-ink-muted hover:text-accent hover:bg-hover-tint cursor-pointer"
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
@@ -1190,7 +1212,7 @@ export function AdminPage() {
                                 type="button"
                                 onClick={() => void handleDeleteListing(item.id)}
                                 aria-label="Delete listing"
-                                className="h-8 w-8 inline-flex items-center justify-center rounded text-[#9CA3AF] hover:text-rose-400 hover:bg-white/5 cursor-pointer"
+                                className="h-8 w-8 inline-flex items-center justify-center rounded text-ink-muted hover:text-[var(--status-rose)] hover:bg-hover-tint cursor-pointer"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -1214,8 +1236,8 @@ export function AdminPage() {
                       onClick={() => setOrderFilter(st)}
                       className={`px-3 py-1.5 text-xs font-medium capitalize rounded-md cursor-pointer whitespace-nowrap ${
                         orderFilter === st
-                          ? 'bg-accent text-[#0B0C0F]'
-                          : 'bg-[#13151A] text-[#9CA3AF] border border-white/[0.08] hover:text-[#F3F4F6]'
+                          ? 'bg-accent-bg text-on-accent'
+                          : 'bg-panel text-ink-muted border border-line hover:text-ink hover:border-line-strong'
                       }`}
                     >
                       {st}
@@ -1227,17 +1249,17 @@ export function AdminPage() {
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                   placeholder="Search buyer, UID, or item..."
-                  className="h-9 px-3 text-xs bg-[#13151A] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent sm:w-64"
+                  className="h-9 px-3 text-xs bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent sm:w-64"
                 />
               </div>
 
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] overflow-hidden">
+              <div className="rounded-lg bg-panel border border-line overflow-hidden">
                 {filteredOrders.length === 0 ? (
-                  <p className="p-10 text-center text-sm text-[#6B7280]">No orders match this filter.</p>
+                  <p className="p-10 text-center text-sm text-ink-subtle">No orders match this filter.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="border-b border-white/[0.08] text-xs text-[#9CA3AF]">
+                      <thead className="border-b border-line text-xs text-ink-muted">
                         <tr>
                           <th className="py-3.5 px-5 font-medium">Order</th>
                           <th className="py-3.5 px-4 font-medium">Buyer</th>
@@ -1247,31 +1269,31 @@ export function AdminPage() {
                           <th className="py-3.5 px-5 font-medium text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/[0.06]">
+                      <tbody className="divide-y divide-line">
                         {filteredOrders.map((o) => {
                           const buyerWa = buildWhatsAppLink(
                             o.buyerPhone,
                             `Hello ${o.buyerName}, regarding your order #${o.id.slice(0, 8).toUpperCase()} for ${o.listingTitle}.`
                           );
                           return (
-                            <tr key={o.id} className="hover:bg-white/[0.02]">
+                            <tr key={o.id} className="hover:bg-hover-tint">
                               <td className="py-3.5 px-5">
-                                <p className="font-mono text-xs text-[#F3F4F6]">#{o.id.slice(0, 8).toUpperCase()}</p>
-                                <p className="text-xs text-[#6B7280]">{formatDate(o.createdAt)}</p>
+                                <p className="font-mono text-xs text-ink">#{o.id.slice(0, 8).toUpperCase()}</p>
+                                <p className="text-xs text-ink-subtle">{formatDate(o.createdAt)}</p>
                               </td>
                               <td className="py-3.5 px-4">
-                                <p className="text-sm text-[#F3F4F6]">{o.buyerName}</p>
-                                <p className="text-xs text-[#6B7280] font-mono">{o.buyerPhone}</p>
+                                <p className="text-sm text-ink">{o.buyerName}</p>
+                                <p className="text-xs text-ink-subtle font-mono">{o.buyerPhone}</p>
                               </td>
                               <td className="py-3.5 px-4">
-                                <p className="text-sm text-[#D1D5DB] max-w-[220px] truncate">
+                                <p className="text-sm text-ink-soft max-w-[220px] truncate">
                                   {o.listingTitle} (x{o.quantity})
                                 </p>
-                                <p className="text-xs text-[#6B7280] font-mono">
+                                <p className="text-xs text-ink-subtle font-mono">
                                   UID: {o.gamePlayerId} · {PAYMENT_METHOD_LABELS[o.paymentMethod]}
                                 </p>
                               </td>
-                              <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#F3F4F6]">
+                              <td className="py-3.5 px-4 text-right font-mono tabular-nums text-ink">
                                 {formatMoney(o.totalAmount, settings.currencySymbol)}
                               </td>
                               <td className="py-3.5 px-4">
@@ -1280,7 +1302,7 @@ export function AdminPage() {
                                   onChange={(e) =>
                                     void handleUpdateOrderStatus(o.id, e.target.value as OrderStatus)
                                   }
-                                  className={`h-8 px-2 text-xs bg-[#0B0C0F] border border-white/10 rounded cursor-pointer ${ORDER_STATUS_STYLE[o.status]}`}
+                                  className={`h-8 px-2 text-xs bg-input border border-line-strong rounded cursor-pointer ${ORDER_STATUS_STYLE[o.status]}`}
                                 >
                                   <option value="pending">Pending</option>
                                   <option value="confirmed">Confirmed</option>
@@ -1295,7 +1317,7 @@ export function AdminPage() {
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     aria-label="Message buyer on WhatsApp"
-                                    className="h-8 w-8 inline-flex items-center justify-center rounded hover:bg-white/5"
+                                    className="h-8 w-8 inline-flex items-center justify-center rounded hover:bg-hover-tint"
                                     style={{ color: 'var(--theme-whatsapp)' }}
                                   >
                                     <MessageCircle className="h-4 w-4" />
@@ -1304,7 +1326,7 @@ export function AdminPage() {
                                     type="button"
                                     onClick={() => void handleDeleteOrder(o.id)}
                                     aria-label="Delete order"
-                                    className="h-8 w-8 inline-flex items-center justify-center rounded text-[#9CA3AF] hover:text-rose-400 hover:bg-white/5 cursor-pointer"
+                                    className="h-8 w-8 inline-flex items-center justify-center rounded text-ink-muted hover:text-[var(--status-rose)] hover:bg-hover-tint cursor-pointer"
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </button>
@@ -1322,28 +1344,28 @@ export function AdminPage() {
           ) : tab === 'requests' ? (
             <div className="space-y-4">
               {sellRequests.length === 0 ? (
-                <div className="p-12 rounded-lg bg-[#13151A] border border-white/[0.08] text-center text-sm text-[#6B7280]">
+                <div className="p-12 rounded-lg bg-panel border border-line text-center text-sm text-ink-subtle">
                   No seller submissions yet. Gamers can submit their IDs and items on the Sell Item page.
                 </div>
               ) : (
                 sellRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="p-6 rounded-lg bg-[#13151A] border border-white/[0.08] space-y-4"
+                    className="p-6 rounded-lg bg-panel border border-line space-y-4"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div>
-                        <div className="flex items-center gap-2 text-xs text-[#9CA3AF]">
+                        <div className="flex items-center gap-2 text-xs text-ink-muted">
                           <span>{CATEGORY_META[req.category].label}</span>
                           <span aria-hidden="true">·</span>
                           <span>{req.game}</span>
                           <span aria-hidden="true">·</span>
                           <span>{formatDate(req.createdAt)}</span>
                         </div>
-                        <h3 className="mt-1 font-display text-lg font-semibold text-[#F3F4F6]">
+                        <h3 className="mt-1 font-display text-lg font-semibold text-ink">
                           {req.title}
                         </h3>
-                        <p className="mt-1 text-xs text-[#9CA3AF]">
+                        <p className="mt-1 text-xs text-ink-muted">
                           Seller: {req.sellerName} · <span className="font-mono">{req.sellerPhone}</span>
                         </p>
                       </div>
@@ -1357,46 +1379,56 @@ export function AdminPage() {
                       </div>
                     </div>
 
-                    <p className="text-sm text-[#D1D5DB] leading-relaxed">{req.description}</p>
-                    <p className="text-xs text-[#9CA3AF]">
-                      Highlights: <span className="text-[#D1D5DB]">{req.accountInfo}</span>
+                    <p className="text-sm text-ink-soft leading-relaxed">{req.description}</p>
+                    <p className="text-xs text-ink-muted">
+                      Highlights: <span className="text-ink-soft">{req.accountInfo}</span>
                     </p>
 
                     {req.media.length > 0 && (
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-                        {req.media.map((m, idx) => (
-                          <a
-                            key={`${m.url}-${idx}`}
-                            href={m.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative aspect-[4/3] rounded overflow-hidden border border-white/10 bg-[#0B0C0F]"
-                          >
-                            {m.type === 'image' ? (
-                              <img
+                        {req.media.map((m, idx) => {
+                          const content =
+                            m.type === 'image' ? (
+                              <SmartImage
                                 src={m.url}
                                 alt={m.name}
-                                referrerPolicy="no-referrer"
                                 className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                               />
                             ) : (
                               <div className="h-full w-full flex flex-col items-center justify-center text-accent p-2">
                                 <Film className="h-4 w-4" />
-                                <span className="mt-1 text-[10px] text-[#9CA3AF]">Video</span>
+                                <span className="mt-1 text-[10px] text-ink-muted">Video</span>
                               </div>
-                            )}
-                          </a>
-                        ))}
+                            );
+                          return isFsMediaUrl(m.url) ? (
+                            <div
+                              key={`${m.url}-${idx}`}
+                              className="group relative aspect-[4/3] rounded overflow-hidden border border-line-strong bg-input"
+                            >
+                              {content}
+                            </div>
+                          ) : (
+                            <a
+                              key={`${m.url}-${idx}`}
+                              href={m.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative aspect-[4/3] rounded overflow-hidden border border-line-strong bg-input"
+                            >
+                              {content}
+                            </a>
+                          );
+                        })}
                       </div>
                     )}
 
-                    <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-2.5">
+                    <div className="pt-4 border-t border-line flex flex-wrap items-center gap-2.5">
                       {req.status === 'pending' && (
                         <>
                           <button
                             type="button"
                             onClick={() => void handlePublishSellRequest(req)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-on-accent bg-accent-bg rounded-md hover:bg-accent-hover cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" />
                             Approve & Publish
@@ -1410,7 +1442,7 @@ export function AdminPage() {
                                 'Unable to list right now. Please contact WhatsApp desk for details.'
                               )
                             }
-                            className="px-3.5 py-2 text-xs font-medium text-rose-400 border border-rose-400/30 rounded-md hover:bg-rose-400/10 cursor-pointer"
+                            className="px-3.5 py-2 text-xs font-medium text-[var(--status-rose)] border border-[var(--status-rose)]/35 rounded-md hover:bg-[var(--status-rose)]/10 cursor-pointer"
                           >
                             Reject
                           </button>
@@ -1423,7 +1455,7 @@ export function AdminPage() {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#052E16] rounded-md hover:opacity-90 transition-opacity"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-on-whatsapp rounded-md hover:opacity-90 transition-opacity"
                         style={{ backgroundColor: 'var(--theme-whatsapp)' }}
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
@@ -1434,35 +1466,38 @@ export function AdminPage() {
                 ))
               )}
             </div>
-          ) : (
+          ) : tab === 'settings' ? (
             <form onSubmit={handleSaveSettings} className="max-w-3xl space-y-6">
               {/* Branding & Logo */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] p-6 space-y-5">
-                <h2 className="font-display text-lg font-semibold text-[#F3F4F6] pb-3 border-b border-white/[0.08]">
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-5">
+                <h2 className="font-display text-lg font-semibold text-ink pb-3 border-b border-line">
                   Branding & Logo
                 </h2>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-                  <div className="h-16 w-28 rounded-md bg-white p-2 flex items-center justify-center shrink-0">
+                  <div
+                    className={`h-16 w-28 rounded-md p-2 flex items-center justify-center shrink-0 border border-line-strong ${
+                      logoBox ? 'bg-white' : 'checkerboard-bg'
+                    }`}
+                  >
                     {logoUrl ? (
-                      <img
+                      <SmartImage
                         src={logoUrl}
                         alt="Store logo preview"
-                        referrerPolicy="no-referrer"
                         className="max-h-12 max-w-full object-contain"
                       />
                     ) : (
-                      <span className="text-xs text-gray-500">No logo</span>
+                      <span className="text-xs text-ink-subtle">No logo</span>
                     )}
                   </div>
                   <div className="flex-1 space-y-2.5">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#0B0C0F] rounded-md cursor-pointer hover:opacity-90" style={{ backgroundColor: 'var(--theme-accent)' }}>
+                      <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-accent-bg text-on-accent rounded-md cursor-pointer hover:bg-accent-hover">
                         <Upload className="h-3.5 w-3.5" />
                         {logoUploading ? 'Uploading...' : 'Upload Logo'}
                         <input
                           type="file"
-                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          accept="image/png,image/svg+xml,image/jpeg,image/webp,image/gif"
                           onChange={handleLogoFileUpload}
                           className="hidden"
                           disabled={logoUploading}
@@ -1470,33 +1505,50 @@ export function AdminPage() {
                       </label>
                       <button
                         type="button"
-                        onClick={() => setLogoUrl(DEFAULT_LOGO_PATH)}
-                        className="px-3 py-2 text-xs text-[#9CA3AF] border border-white/15 rounded-md hover:text-white cursor-pointer"
+                        onClick={() => {
+                          setLogoUrl(DEFAULT_LOGO_PATH);
+                          setLogoBox(true);
+                        }}
+                        className="px-3 py-2 text-xs text-ink-muted border border-line-strong rounded-md hover:text-ink hover:bg-hover-tint cursor-pointer"
                       >
                         Reset Default Logo
                       </button>
                     </div>
-                    <input
-                      type="text"
-                      value={logoUrl}
-                      onChange={(e) => setLogoUrl(e.target.value)}
-                      placeholder="Or paste https:// logo URL"
-                      maxLength={600}
-                      className="w-full h-9 px-3 text-xs bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
-                    />
+                    {isFsMediaUrl(logoUrl) ? (
+                      <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--status-emerald)]/35 bg-[var(--status-emerald)]/10 px-3 py-2 text-xs text-[var(--status-emerald)]">
+                        <span>Uploaded logo saved free (transparent PNG / SVG / WebP supported)</span>
+                        <button
+                          type="button"
+                          onClick={() => setLogoUrl('')}
+                          className="font-medium underline underline-offset-2 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        value={logoUrl}
+                        onChange={(e) => setLogoUrl(e.target.value)}
+                        placeholder="Or paste https:// transparent PNG / SVG / WebP logo URL"
+                        maxLength={600}
+                        className="w-full h-9 px-3 text-xs bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
+                      />
+                    )}
+                    <label className="flex items-start gap-2 text-xs text-ink-soft cursor-pointer pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={logoBox}
+                        onChange={(e) => setLogoBox(e.target.checked)}
+                        className="mt-0.5 accent-[var(--theme-accent)] cursor-pointer"
+                      />
+                      <span>
+                        Show white background box behind logo (turn off for transparent / backgroundless PNG, SVG, or WebP logos)
+                      </span>
+                    </label>
                     {logoError && (
-                      <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300 space-y-1">
+                      <div className="rounded-md border border-[var(--status-rose)]/35 bg-[var(--status-rose)]/10 p-2.5 text-xs text-[var(--status-rose)]">
                         <p>{logoError}</p>
-                        {logoError.includes('Firebase Storage') && (
-                          <a
-                            href={FIREBASE_STORAGE_CONSOLE_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-block font-medium text-accent underline underline-offset-2"
-                          >
-                            Open Firebase Storage Console →
-                          </a>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1504,7 +1556,7 @@ export function AdminPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">
+                    <label className="block text-xs text-ink-muted mb-1.5">
                       Store Name (optional — leave blank to hide)
                     </label>
                     <input
@@ -1513,37 +1565,37 @@ export function AdminPage() {
                       onChange={(e) => setStoreName(e.target.value)}
                       placeholder="Leave blank to show logo only"
                       maxLength={80}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Support Email</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Support Email</label>
                     <input
                       type="email"
                       required
                       value={supportEmail}
                       onChange={(e) => setSupportEmail(e.target.value)}
                       maxLength={120}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Store Tagline (Footer)</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Store Tagline (Footer)</label>
                   <input
                     type="text"
                     required
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
                     maxLength={160}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">
+                    <label className="block text-xs text-ink-muted mb-1.5">
                       WhatsApp Hotline (digits with country code)
                     </label>
                     <input
@@ -1553,11 +1605,11 @@ export function AdminPage() {
                       onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, ''))}
                       placeholder="8801700000000"
                       maxLength={20}
-                      className="w-full h-10 px-3 text-sm font-mono bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm font-mono bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Currency Symbol</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Currency Symbol</label>
                     <input
                       type="text"
                       required
@@ -1565,142 +1617,142 @@ export function AdminPage() {
                       onChange={(e) => setCurrencySymbol(e.target.value)}
                       placeholder="$ or ৳"
                       maxLength={8}
-                      className="w-full h-10 px-3 text-sm font-mono bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm font-mono bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Homepage Texts */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] p-6 space-y-4">
-                <h2 className="font-display text-lg font-semibold text-[#F3F4F6] pb-3 border-b border-white/[0.08]">
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-4">
+                <h2 className="font-display text-lg font-semibold text-ink pb-3 border-b border-line">
                   Homepage Texts
                 </h2>
 
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Hero Small Kicker</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Hero Small Kicker</label>
                   <input
                     type="text"
                     value={heroKicker}
                     onChange={(e) => setHeroKicker(e.target.value)}
                     maxLength={120}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Hero Main Headline</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Hero Main Headline</label>
                   <input
                     type="text"
                     value={heroHeadline}
                     onChange={(e) => setHeroHeadline(e.target.value)}
                     maxLength={140}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Hero Subtitle</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Hero Subtitle</label>
                   <textarea
                     rows={2}
                     value={heroSubtitle}
                     onChange={(e) => setHeroSubtitle(e.target.value)}
                     maxLength={280}
-                    className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                    className="w-full p-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Primary Hero Button</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Primary Hero Button</label>
                     <input
                       type="text"
                       value={heroPrimaryCta}
                       onChange={(e) => setHeroPrimaryCta(e.target.value)}
                       maxLength={40}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Secondary Hero Button</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Secondary Hero Button</label>
                     <input
                       type="text"
                       value={heroSecondaryCta}
                       onChange={(e) => setHeroSecondaryCta(e.target.value)}
                       maxLength={40}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/[0.06]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-line">
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Categories Heading</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Categories Heading</label>
                     <input
                       type="text"
                       value={categoriesHeading}
                       onChange={(e) => setCategoriesHeading(e.target.value)}
                       maxLength={100}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Categories Subtitle</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Categories Subtitle</label>
                     <input
                       type="text"
                       value={categoriesSubtitle}
                       onChange={(e) => setCategoriesSubtitle(e.target.value)}
                       maxLength={200}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Featured Heading</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Featured Heading</label>
                     <input
                       type="text"
                       value={featuredHeading}
                       onChange={(e) => setFeaturedHeading(e.target.value)}
                       maxLength={100}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Featured Subtitle</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Featured Subtitle</label>
                     <input
                       type="text"
                       value={featuredSubtitle}
                       onChange={(e) => setFeaturedSubtitle(e.target.value)}
                       maxLength={200}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Escrow Section Heading</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Escrow Section Heading</label>
                     <input
                       type="text"
                       value={processHeading}
                       onChange={(e) => setProcessHeading(e.target.value)}
                       maxLength={100}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Escrow Section Subtitle</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Escrow Section Subtitle</label>
                     <input
                       type="text"
                       value={processSubtitle}
                       onChange={(e) => setProcessSubtitle(e.target.value)}
                       maxLength={240}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6]"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Homepage Video Section (under Featured Listings) */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] p-4 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line">
                   <div>
-                    <h2 className="font-display text-lg font-semibold text-[#F3F4F6]">
+                    <h2 className="font-display text-lg font-semibold text-ink">
                       Homepage Video Section
                     </h2>
-                    <p className="text-xs text-[#9CA3AF] mt-0.5">
+                    <p className="text-xs text-ink-muted mt-0.5">
                       Shown under Featured Listings only when a video is added. Leave empty to hide this section.
                     </p>
                   </div>
@@ -1708,7 +1760,7 @@ export function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setShowcaseVideoUrl('')}
-                      className="text-xs text-rose-400 hover:text-rose-300 cursor-pointer self-start sm:self-auto"
+                      className="text-xs text-[var(--status-rose)] hover:opacity-80 cursor-pointer self-start sm:self-auto"
                     >
                       Remove Video
                     </button>
@@ -1716,77 +1768,71 @@ export function AdminPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#0B0C0F] bg-accent rounded-md cursor-pointer hover:bg-accent-hover">
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-on-accent bg-accent-bg rounded-md cursor-pointer hover:bg-accent-hover">
                     <Upload className="h-3.5 w-3.5" />
-                    {videoUploading ? `Uploading ${videoUploadPct}%...` : 'Upload Video'}
+                    {videoUploading ? `Uploading ${videoUploadPct}%...` : 'Upload Short Clip'}
                     <input
                       type="file"
-                      accept="video/mp4,video/webm,video/quicktime"
+                      accept="video/mp4,video/webm"
                       onChange={handleShowcaseVideoUpload}
                       className="hidden"
                       disabled={videoUploading}
                     />
                   </label>
-                  <span className="text-xs text-[#6B7280]">MP4, WebM, MOV (max 50 MB)</span>
+                  <span className="text-xs text-ink-subtle">Free short clip (MP4/WebM, max 650 KB) — for longer HD videos, paste a YouTube / Vimeo link below</span>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">
-                    Or paste any video link (YouTube, Shorts, Vimeo, or direct MP4 URL)
+                  <label className="block text-xs text-ink-muted mb-1.5">
+                    Paste any free video link (YouTube, Unlisted YouTube, Shorts, Vimeo, Streamable, or direct MP4 URL)
                   </label>
                   <input
                     type="url"
-                    value={showcaseVideoUrl}
+                    value={isFsMediaUrl(showcaseVideoUrl) ? '' : showcaseVideoUrl}
                     onChange={(e) => setShowcaseVideoUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=... or https://.../video.mp4"
+                    placeholder={
+                      isFsMediaUrl(showcaseVideoUrl)
+                        ? 'Short clip uploaded free (or paste a link to replace it)'
+                        : 'https://www.youtube.com/watch?v=... or https://.../video.mp4'
+                    }
                     maxLength={600}
-                    className="w-full h-10 px-3 text-xs bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
+                    className="w-full h-10 px-3 text-xs bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                   />
                 </div>
 
                 {videoError && (
-                  <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300 space-y-1">
+                  <div className="rounded-md border border-[var(--status-rose)]/35 bg-[var(--status-rose)]/10 p-2.5 text-xs text-[var(--status-rose)]">
                     <p>{videoError}</p>
-                    {videoError.includes('Firebase Storage') && (
-                      <a
-                        href={FIREBASE_STORAGE_CONSOLE_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-block font-medium text-accent underline underline-offset-2"
-                      >
-                        Open Firebase Storage Console →
-                      </a>
-                    )}
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Text on Top of Video — Title</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Text on Top of Video — Title</label>
                     <input
                       type="text"
                       value={showcaseVideoTitle}
                       onChange={(e) => setShowcaseVideoTitle(e.target.value)}
                       placeholder="e.g. Watch Live Account Showcases"
                       maxLength={120}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[#9CA3AF] mb-1.5">Text on Top of Video — Subtitle</label>
+                    <label className="block text-xs text-ink-muted mb-1.5">Text on Top of Video — Subtitle</label>
                     <input
                       type="text"
                       value={showcaseVideoSubtitle}
                       onChange={(e) => setShowcaseVideoSubtitle(e.target.value)}
                       placeholder="Optional short caption"
                       maxLength={240}
-                      className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-accent"
+                      className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                     />
                   </div>
                 </div>
 
-                {showcaseVideoUrl.trim().startsWith('https://') && (
-                  <div className="relative aspect-video w-full rounded-lg overflow-hidden border border-white/10 bg-black">
+                {showcaseVideoUrl.trim() && isAllowedMediaUrl(showcaseVideoUrl.trim()) && (
+                  <div className="relative aspect-video w-full rounded-lg overflow-hidden border border-line-strong bg-black">
                     {getVideoEmbedUrl(showcaseVideoUrl.trim()) ? (
                       <iframe
                         src={getVideoEmbedUrl(showcaseVideoUrl.trim()) ?? undefined}
@@ -1795,7 +1841,7 @@ export function AdminPage() {
                         allowFullScreen
                       />
                     ) : (
-                      <video
+                      <SmartVideo
                         src={showcaseVideoUrl.trim()}
                         controls
                         muted
@@ -1820,21 +1866,42 @@ export function AdminPage() {
               </div>
 
               {/* Theme Colors */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] p-4 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-                  <h2 className="font-display text-lg font-semibold text-[#F3F4F6]">Theme Colors</h2>
-                  <button
-                    type="button"
-                    onClick={handleResetThemeColors}
-                    className="text-xs text-[#9CA3AF] hover:text-white cursor-pointer"
-                  >
-                    Reset Default Colors
-                  </button>
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
+                  <div>
+                    <h2 className="font-display text-lg font-semibold text-ink">Theme Colors</h2>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      Text, borders, cards, and buttons automatically adapt for clear contrast on any background color.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={applyLightThemePreset}
+                      className="px-2.5 py-1.5 text-xs font-medium text-ink border border-line-strong rounded hover:bg-hover-tint cursor-pointer"
+                    >
+                      Light Mode
+                    </button>
+                    <button
+                      type="button"
+                      onClick={applyDarkThemePreset}
+                      className="px-2.5 py-1.5 text-xs font-medium text-ink border border-line-strong rounded hover:bg-hover-tint cursor-pointer"
+                    >
+                      Dark Mode
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetThemeColors}
+                      className="px-2.5 py-1.5 text-xs text-ink-muted hover:text-ink cursor-pointer"
+                    >
+                      Reset Defaults
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {[
-                    { label: 'Accent (all buttons, hovers & yellow UI)', value: accentColor, set: setAccentColor },
+                    { label: 'Accent (all buttons, hovers & UI highlights)', value: accentColor, set: setAccentColor },
                     { label: 'Store Name Color', value: storeNameColor, set: setStoreNameColor },
                     { label: 'Page Background', value: backgroundColor, set: setBackgroundColor },
                     { label: 'Card Surface', value: surfaceColor, set: setSurfaceColor },
@@ -1842,20 +1909,20 @@ export function AdminPage() {
                     { label: 'WhatsApp Green', value: whatsappColor, set: setWhatsappColor },
                   ].map((field) => (
                     <div key={field.label} className="space-y-1.5">
-                      <label className="block text-xs text-[#9CA3AF]">{field.label}</label>
+                      <label className="block text-xs text-ink-muted">{field.label}</label>
                       <div className="flex items-center gap-2">
                         <input
                           type="color"
                           value={/^#[0-9a-fA-F]{6}$/.test(field.value) ? field.value : '#000000'}
                           onChange={(e) => field.set(e.target.value)}
-                          className="h-10 w-12 rounded border border-white/15 bg-transparent cursor-pointer shrink-0"
+                          className="h-10 w-12 rounded border border-line-strong bg-transparent cursor-pointer shrink-0"
                         />
                         <input
                           type="text"
                           value={field.value}
                           onChange={(e) => field.set(e.target.value)}
                           maxLength={7}
-                          className="flex-1 h-10 px-3 text-xs font-mono bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                          className="flex-1 h-10 px-3 text-xs font-mono bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                         />
                       </div>
                     </div>
@@ -1866,45 +1933,45 @@ export function AdminPage() {
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="w-full sm:w-auto px-6 py-3 text-sm font-semibold text-[#0B0C0F] bg-accent hover:bg-accent-hover rounded-md disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3 text-sm font-semibold text-on-accent bg-accent-bg hover:bg-accent-hover rounded-md disabled:opacity-50 cursor-pointer"
               >
                 {savingSettings ? 'Saving...' : 'Save All Store Settings'}
               </button>
             </form>
-          )}
+          ) : null}
 
           {/* TEAM & ADMINS */}
           {!loading && tab === 'admins' && (
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#F3F4F6]">
+                  <h2 className="font-display text-xl sm:text-2xl font-semibold text-ink">
                     Team &amp; Admins
-                  </h1>
-                  <p className="text-sm text-[#9CA3AF] mt-1 max-w-2xl">
+                  </h2>
+                  <p className="text-sm text-ink-muted mt-1 max-w-2xl">
                     Give a tester or staff member admin access using their own Google or email account—no need to share your personal Gmail or password. You can remove their access anytime.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void loadAdminData()}
-                  className="px-4 py-2 text-xs font-medium text-[#F3F4F6] border border-white/15 rounded-md hover:border-white/30 cursor-pointer shrink-0"
+                  className="px-4 py-2 text-xs font-medium text-ink border border-line-strong rounded-md hover:bg-hover-tint cursor-pointer shrink-0"
                 >
                   Refresh List
                 </button>
               </div>
 
               {/* Current Admins */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] p-6 space-y-4">
-                <h2 className="font-display text-lg font-semibold text-[#F3F4F6]">
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-4">
+                <h2 className="font-display text-lg font-semibold text-ink">
                   Current Administrators
                 </h2>
 
-                <div className="divide-y divide-white/[0.06]">
+                <div className="divide-y divide-line">
                   <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-medium text-[#F3F4F6]">{BOOTSTRAP_ADMIN_EMAIL}</p>
-                      <p className="text-xs text-[#9CA3AF]">Primary owner account</p>
+                      <p className="text-sm font-medium text-ink">{BOOTSTRAP_ADMIN_EMAIL}</p>
+                      <p className="text-xs text-ink-muted">Primary owner account</p>
                     </div>
                     <span className="text-xs font-medium text-accent">Owner</span>
                   </div>
@@ -1915,8 +1982,8 @@ export function AdminPage() {
                       className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div>
-                        <p className="text-sm font-medium text-[#F3F4F6]">{adminRow.email}</p>
-                        <p className="text-xs text-[#9CA3AF]">
+                        <p className="text-sm font-medium text-ink">{adminRow.email}</p>
+                        <p className="text-xs text-ink-muted">
                           Added {adminRow.createdAt ? formatDate(adminRow.createdAt) : 'recently'}
                         </p>
                       </div>
@@ -1924,7 +1991,7 @@ export function AdminPage() {
                         type="button"
                         disabled={updatingAdminUid === adminRow.uid || adminRow.uid === user.uid}
                         onClick={() => void handleRevokeAdmin(adminRow)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F87171] border border-[#F87171]/30 rounded-md hover:bg-[#F87171]/10 disabled:opacity-40 cursor-pointer self-start sm:self-auto"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--status-rose)] border border-[var(--status-rose)]/35 rounded-md hover:bg-[var(--status-rose)]/10 disabled:opacity-40 cursor-pointer self-start sm:self-auto"
                       >
                         <UserMinus className="h-3.5 w-3.5" />
                         {updatingAdminUid === adminRow.uid ? 'Removing...' : 'Remove Admin'}
@@ -1935,13 +2002,13 @@ export function AdminPage() {
               </div>
 
               {/* Add Admin from Signed-In Users */}
-              <div className="rounded-lg bg-[#13151A] border border-white/[0.08] p-6 space-y-4">
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-lg font-semibold text-[#F3F4F6]">
+                    <h2 className="font-display text-lg font-semibold text-ink">
                       Grant Admin Access
                     </h2>
-                    <p className="text-xs text-[#9CA3AF] mt-0.5">
+                    <p className="text-xs text-ink-muted mt-0.5">
                       Ask the person to sign in once on your site with their own verified Google or email account, then click Make Admin below.
                     </p>
                   </div>
@@ -1950,16 +2017,16 @@ export function AdminPage() {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search email or name..."
-                    className="h-9 w-full sm:w-64 px-3 text-xs bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] placeholder:text-[#6B7280]"
+                    className="h-9 w-full sm:w-64 px-3 text-xs bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                   />
                 </div>
 
                 {filteredUsers.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-[#9CA3AF]">
+                  <p className="py-6 text-center text-xs text-ink-muted">
                     No matching signed-in accounts yet. Have your tester sign in first, then click Refresh List.
                   </p>
                 ) : (
-                  <div className="divide-y divide-white/[0.06]">
+                  <div className="divide-y divide-line">
                     {filteredUsers.map((row) => {
                       const isOwner = row.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
                       const alreadyAdmin = isOwner || adminUidSet.has(row.uid);
@@ -1969,13 +2036,13 @@ export function AdminPage() {
                           className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div>
-                            <p className="text-sm font-medium text-[#F3F4F6]">
+                            <p className="text-sm font-medium text-ink">
                               {row.displayName || row.email}
                             </p>
-                            <p className="text-xs text-[#9CA3AF]">{row.email}</p>
+                            <p className="text-xs text-ink-muted">{row.email}</p>
                           </div>
                           {alreadyAdmin ? (
-                            <span className="text-xs font-medium text-[#34D399]">
+                            <span className="text-xs font-medium text-[var(--status-emerald)]">
                               {isOwner ? 'Owner' : 'Admin'}
                             </span>
                           ) : (
@@ -1983,7 +2050,7 @@ export function AdminPage() {
                               type="button"
                               disabled={updatingAdminUid === row.uid}
                               onClick={() => void handleGrantAdmin(row)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B0C0F] bg-accent hover:bg-accent-hover rounded-md disabled:opacity-50 cursor-pointer self-start sm:self-auto"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-accent bg-accent-bg hover:bg-accent-hover rounded-md disabled:opacity-50 cursor-pointer self-start sm:self-auto"
                             >
                               <UserPlus className="h-3.5 w-3.5" />
                               {updatingAdminUid === row.uid ? 'Granting...' : 'Make Admin'}
@@ -2003,37 +2070,37 @@ export function AdminPage() {
       {/* Add/Edit Listing Modal */}
       {formOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-lg border border-white/15 bg-[#13151A] my-8">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08]">
-              <h2 className="font-display text-lg font-semibold text-[#F3F4F6]">
+          <div className="w-full max-w-2xl rounded-lg border border-line-strong bg-panel text-ink my-8">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+              <h2 className="font-display text-lg font-semibold text-ink">
                 {editingId ? 'Edit listing' : 'Add new listing'}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
                 aria-label="Close dialog"
-                className="h-8 w-8 inline-flex items-center justify-center rounded text-[#9CA3AF] hover:text-[#F3F4F6] cursor-pointer"
+                className="h-8 w-8 inline-flex items-center justify-center rounded text-ink-muted hover:text-ink cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveListing} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <form onSubmit={handleSaveListing} className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1.5">Title</label>
+                <label className="block text-xs text-ink-muted mb-1.5">Title</label>
                 <input
                   type="text"
                   required
                   value={formState.title}
                   onChange={(e) => setFormState((s) => ({ ...s, title: e.target.value }))}
                   maxLength={100}
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                  className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Category</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Category</label>
                   <select
                     value={formState.category}
                     onChange={(e) => {
@@ -2044,7 +2111,7 @@ export function AdminPage() {
                         imageKey: CATEGORY_META[cat].imageKey,
                       }));
                     }}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   >
                     {(Object.keys(CATEGORY_META) as ListingCategory[]).map((cat) => (
                       <option key={cat} value={cat}>{CATEGORY_META[cat].label}</option>
@@ -2053,23 +2120,23 @@ export function AdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Game</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Game</label>
                   <input
                     type="text"
                     required
                     value={formState.game}
                     onChange={(e) => setFormState((s) => ({ ...s, game: e.target.value }))}
                     maxLength={60}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Status</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Status</label>
                   <select
                     value={formState.status}
                     onChange={(e) => setFormState((s) => ({ ...s, status: e.target.value as ListingStatus }))}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   >
                     <option value="active">Active</option>
                     <option value="sold">Sold</option>
@@ -2080,7 +2147,7 @@ export function AdminPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Price ({settings.currencySymbol})</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Price ({settings.currencySymbol})</label>
                   <input
                     type="number"
                     required
@@ -2088,29 +2155,29 @@ export function AdminPage() {
                     step="0.01"
                     value={formState.price}
                     onChange={(e) => setFormState((s) => ({ ...s, price: e.target.value }))}
-                    className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                    className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Stock</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Stock</label>
                   <input
                     type="number"
                     required
                     min="0"
                     value={formState.stock}
                     onChange={(e) => setFormState((s) => ({ ...s, stock: e.target.value }))}
-                    className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                    className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1.5">Delivery Time</label>
+                  <label className="block text-xs text-ink-muted mb-1.5">Delivery Time</label>
                   <input
                     type="text"
                     required
                     value={formState.deliveryTime}
                     onChange={(e) => setFormState((s) => ({ ...s, deliveryTime: e.target.value }))}
                     maxLength={40}
-                    className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                    className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                   />
                 </div>
               </div>
@@ -2124,7 +2191,7 @@ export function AdminPage() {
               />
 
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1.5">Fallback Studio Cover Artwork</label>
+                <label className="block text-xs text-ink-muted mb-1.5">Fallback Studio Cover Artwork</label>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {(Object.keys(IMAGE_MAP) as ImageKey[]).map((key) => (
                     <button
@@ -2132,7 +2199,7 @@ export function AdminPage() {
                       type="button"
                       onClick={() => setFormState((s) => ({ ...s, imageKey: key }))}
                       className={`relative aspect-[4/3] rounded overflow-hidden border cursor-pointer ${
-                        formState.imageKey === key ? 'border-accent' : 'border-white/10 opacity-70 hover:opacity-100'
+                        formState.imageKey === key ? 'border-accent ring-1 ring-accent' : 'border-line-strong opacity-75 hover:opacity-100'
                       }`}
                     >
                       <img src={IMAGE_MAP[key]} alt={key} className="h-full w-full object-cover" />
@@ -2142,63 +2209,63 @@ export function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1.5">Custom Cover Image URL (optional https://)</label>
+                <label className="block text-xs text-ink-muted mb-1.5">Custom Cover Image URL (optional https://)</label>
                 <input
                   type="url"
                   value={formState.imageUrl}
                   onChange={(e) => setFormState((s) => ({ ...s, imageUrl: e.target.value }))}
                   placeholder="Leave empty to use uploaded cover or selected studio artwork"
-                  className="w-full h-10 px-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                  className="w-full h-10 px-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1.5">Description</label>
+                <label className="block text-xs text-ink-muted mb-1.5">Description</label>
                 <textarea
                   rows={3}
                   required
                   value={formState.description}
                   onChange={(e) => setFormState((s) => ({ ...s, description: e.target.value }))}
                   maxLength={1200}
-                  className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                  className="w-full p-3 text-sm bg-input border border-line-strong rounded-md text-ink focus:border-accent"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1.5">Highlights (one per line, max 8)</label>
+                <label className="block text-xs text-ink-muted mb-1.5">Highlights (one per line, max 8)</label>
                 <textarea
                   rows={3}
                   value={formState.highlightsText}
                   onChange={(e) => setFormState((s) => ({ ...s, highlightsText: e.target.value }))}
                   placeholder={'Clean email bind\nDirect UID transfer\nEscrow protected'}
-                  className="w-full p-3 text-sm bg-[#0B0C0F] border border-white/10 rounded-md text-[#F3F4F6] focus:border-accent"
+                  className="w-full p-3 text-sm bg-input border border-line-strong rounded-md text-ink placeholder:text-ink-subtle focus:border-accent"
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-[#D1D5DB] cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-ink-soft cursor-pointer">
                 <input
                   type="checkbox"
                   checked={formState.featured}
                   onChange={(e) => setFormState((s) => ({ ...s, featured: e.target.checked }))}
-                  className="accent-accent"
+                  className="accent-[var(--theme-accent)]"
                 />
                 Feature on homepage
               </label>
 
-              {formError && <p className="text-xs text-rose-400">{formError}</p>}
+              {formError && <p className="text-xs text-[var(--status-rose)]">{formError}</p>}
 
-              <div className="pt-4 border-t border-white/[0.08] flex justify-end gap-3">
+              <div className="pt-4 border-t border-line flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-[#9CA3AF] border border-white/15 rounded-md hover:text-[#F3F4F6] cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-ink-muted border border-line-strong rounded-md hover:text-ink hover:bg-hover-tint cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingForm}
-                  className="px-5 py-2 text-sm font-semibold text-[#0B0C0F] bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 text-sm font-semibold text-on-accent bg-accent-bg rounded-md hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
                 >
                   {savingForm ? 'Saving...' : editingId ? 'Save Changes' : 'Publish Listing'}
                 </button>
