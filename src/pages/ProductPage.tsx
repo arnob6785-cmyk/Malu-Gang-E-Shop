@@ -23,6 +23,7 @@ import {
   roundMoney,
   validateOrderInput,
 } from '../lib/validators';
+import { checkActionCooldown, sanitizeText } from '../lib/security';
 import {
   buildListingWhatsAppMessage,
   buildOrderWhatsAppMessage,
@@ -177,14 +178,19 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
       return;
     }
 
+    if (checkActionCooldown('place_order', 3000) > 0) {
+      setFormError('Please wait a few seconds before submitting another order.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
         buyerUid: user.uid,
-        buyerName: clampString(buyerName, 80),
+        buyerName: sanitizeText(clampString(buyerName, 80), 80),
         buyerEmail: clampString(user.email, 120),
-        buyerPhone: clampString(buyerPhone, 25),
-        gamePlayerId: clampString(gamePlayerId, 60),
+        buyerPhone: sanitizeText(clampString(buyerPhone, 25), 25),
+        gamePlayerId: sanitizeText(clampString(gamePlayerId, 60), 60),
         listingId: listing.id,
         listingTitle: clampString(listing.title, 100),
         category: listing.category,
@@ -192,7 +198,7 @@ export function ProductPage({ listingId, onNavigate }: ProductPageProps) {
         unitPrice: listing.price,
         totalAmount,
         paymentMethod,
-        notes: clampString(notes, 500),
+        notes: sanitizeText(clampString(notes, 500), 500, true),
         status: 'pending' as const,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

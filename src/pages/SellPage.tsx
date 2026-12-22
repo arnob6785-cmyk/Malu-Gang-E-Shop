@@ -24,6 +24,7 @@ import {
   validateSellRequestInput,
 } from '../lib/validators';
 import { buildWhatsAppLink } from '../lib/whatsapp';
+import { checkActionCooldown, sanitizeText } from '../lib/security';
 import {
   CATEGORY_META,
   type ListingCategory,
@@ -134,18 +135,23 @@ export function SellPage() {
       return;
     }
 
+    if (checkActionCooldown('sell_request', 4000) > 0) {
+      setErrorMsg('Please wait a few seconds before submitting another request.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       await addDoc(collection(db, 'sellRequests'), {
         sellerUid: user.uid,
-        sellerName: clampString(sellerName, 80),
-        sellerPhone: clampString(sellerPhone, 25),
-        title: clampString(title, 100),
+        sellerName: sanitizeText(clampString(sellerName, 80), 80),
+        sellerPhone: sanitizeText(clampString(sellerPhone, 25), 25),
+        title: sanitizeText(clampString(title, 100), 100),
         category,
-        game: clampString(game, 60),
+        game: sanitizeText(clampString(game, 60), 60),
         askingPrice: parsedPrice,
-        description: clampString(description, 1200),
-        accountInfo: clampString(accountInfo, 300),
+        description: sanitizeText(clampString(description, 1200), 1200, true),
+        accountInfo: sanitizeText(clampString(accountInfo, 300), 300),
         media: mediaItems,
         status: 'pending',
         adminNote: '',

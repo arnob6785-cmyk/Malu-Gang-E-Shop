@@ -1,6 +1,8 @@
 export function buildWhatsAppLink(rawNumber: string, message: string): string {
-  const digits = rawNumber.replace(/\D/g, '') || '8801700000000';
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  const cleaned = rawNumber.replace(/\D/g, '');
+  const digits = cleaned.length >= 7 && cleaned.length <= 20 ? cleaned : '8801700000000';
+  const safeMsg = message.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, 1000);
+  return `https://wa.me/${digits}?text=${encodeURIComponent(safeMsg)}`;
 }
 
 export function buildListingWhatsAppMessage(params: {

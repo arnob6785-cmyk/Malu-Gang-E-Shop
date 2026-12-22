@@ -109,8 +109,9 @@ service cloud.firestore {
           'storeName', 'tagline', 'whatsappNumber', 'currencySymbol', 'supportEmail', 'updatedAt',
           'logoUrl', 'logoBox', 'heroKicker', 'heroHeadline', 'heroSubtitle', 'heroPrimaryCta', 'heroSecondaryCta',
           'categoriesHeading', 'categoriesSubtitle', 'featuredHeading', 'featuredSubtitle',
-          'processHeading', 'processSubtitle', 'accentColor', 'backgroundColor',
-          'surfaceColor', 'textColor', 'storeNameColor', 'whatsappColor',
+          'processHeading', 'processSubtitle', 'accentColor', 'onAccentColor', 'backgroundColor',
+          'surfaceColor', 'inputBgColor', 'borderColor', 'textColor', 'softTextColor',
+          'mutedTextColor', 'subtleTextColor', 'storeNameColor', 'whatsappColor',
           'showcaseVideoUrl', 'showcaseVideoTitle', 'showcaseVideoSubtitle'
         ])
         && data.storeName is string && data.storeName.size() <= 80
@@ -132,9 +133,15 @@ service cloud.firestore {
         && (!('processHeading' in data) || (data.processHeading is string && data.processHeading.size() <= 100))
         && (!('processSubtitle' in data) || (data.processSubtitle is string && data.processSubtitle.size() <= 240))
         && (!('accentColor' in data) || isValidHexColor(data.accentColor))
+        && (!('onAccentColor' in data) || isValidHexColor(data.onAccentColor))
         && (!('backgroundColor' in data) || isValidHexColor(data.backgroundColor))
         && (!('surfaceColor' in data) || isValidHexColor(data.surfaceColor))
+        && (!('inputBgColor' in data) || isValidHexColor(data.inputBgColor))
+        && (!('borderColor' in data) || isValidHexColor(data.borderColor))
         && (!('textColor' in data) || isValidHexColor(data.textColor))
+        && (!('softTextColor' in data) || isValidHexColor(data.softTextColor))
+        && (!('mutedTextColor' in data) || isValidHexColor(data.mutedTextColor))
+        && (!('subtleTextColor' in data) || isValidHexColor(data.subtleTextColor))
         && (!('storeNameColor' in data) || isValidHexColor(data.storeNameColor))
         && (!('whatsappColor' in data) || isValidHexColor(data.whatsappColor))
         && (!('showcaseVideoUrl' in data) || isValidOptionalUrl(data.showcaseVideoUrl))

@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://wa.me; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src 'self' https://www.youtube.com https://player.vimeo.com https://streamable.com https://accounts.google.com https://*.firebaseapp.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com;"
+    />
     <title>Malu-Gang-E-Shop</title>
     <meta name="description" content="An platform for gamers to purchase" />
     <meta property="og:title" content="Malu-Gang-E-Shop" />
@@ -14,7 +19,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#0B0C0F] text-[#F3F4F6] antialiased selection:bg-[#D4AF37]/30 selection:text-[#F3F4F6]">
+  <body class="antialiased selection:bg-[var(--theme-accent)]/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

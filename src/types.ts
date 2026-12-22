@@ -54,9 +54,15 @@ export interface StoreSettings {
   processHeading: string;
   processSubtitle: string;
   accentColor: string;
+  onAccentColor: string;
   backgroundColor: string;
   surfaceColor: string;
+  inputBgColor: string;
+  borderColor: string;
   textColor: string;
+  softTextColor: string;
+  mutedTextColor: string;
+  subtleTextColor: string;
   storeNameColor: string;
   whatsappColor: string;
   showcaseVideoUrl: string;
@@ -209,9 +215,15 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   processHeading: 'How verified trading works',
   processSubtitle: 'Every order and seller submission flows through our central desk for secure handover, receipt confirmation, and dispute-free delivery.',
   accentColor: '#D4AF37',
+  onAccentColor: '#0B0C0F',
   backgroundColor: '#0B0C0F',
   surfaceColor: '#13151A',
+  inputBgColor: '#0B0C0F',
+  borderColor: '#2A2E37',
   textColor: '#F3F4F6',
+  softTextColor: '#D1D5DB',
+  mutedTextColor: '#9CA3AF',
+  subtleTextColor: '#6B7280',
   storeNameColor: '#F3F4F6',
   whatsappColor: '#25D366',
   showcaseVideoUrl: '',

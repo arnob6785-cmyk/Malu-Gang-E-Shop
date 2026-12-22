@@ -68,6 +68,12 @@ import {
 } from '../lib/validators';
 import { buildWhatsAppLink } from '../lib/whatsapp';
 import {
+  contrastRatio,
+  isLightHex,
+  sanitizeHexColor,
+  sanitizeText,
+} from '../lib/security';
+import {
   CATEGORY_META,
   DEFAULT_LOGO_PATH,
   DEFAULT_STORE_SETTINGS,
@@ -190,9 +196,15 @@ export function AdminPage() {
   const [processHeading, setProcessHeading] = useState(settings.processHeading);
   const [processSubtitle, setProcessSubtitle] = useState(settings.processSubtitle);
   const [accentColor, setAccentColor] = useState(settings.accentColor);
+  const [onAccentColor, setOnAccentColor] = useState(settings.onAccentColor);
   const [backgroundColor, setBackgroundColor] = useState(settings.backgroundColor);
   const [surfaceColor, setSurfaceColor] = useState(settings.surfaceColor);
+  const [inputBgColor, setInputBgColor] = useState(settings.inputBgColor);
+  const [borderColor, setBorderColor] = useState(settings.borderColor);
   const [textColor, setTextColor] = useState(settings.textColor);
+  const [softTextColor, setSoftTextColor] = useState(settings.softTextColor);
+  const [mutedTextColor, setMutedTextColor] = useState(settings.mutedTextColor);
+  const [subtleTextColor, setSubtleTextColor] = useState(settings.subtleTextColor);
   const [storeNameColor, setStoreNameColor] = useState(settings.storeNameColor);
   const [whatsappColor, setWhatsappColor] = useState(settings.whatsappColor);
   const [showcaseVideoUrl, setShowcaseVideoUrl] = useState(settings.showcaseVideoUrl);
@@ -223,9 +235,15 @@ export function AdminPage() {
     setProcessHeading(settings.processHeading);
     setProcessSubtitle(settings.processSubtitle);
     setAccentColor(settings.accentColor);
+    setOnAccentColor(settings.onAccentColor);
     setBackgroundColor(settings.backgroundColor);
     setSurfaceColor(settings.surfaceColor);
+    setInputBgColor(settings.inputBgColor);
+    setBorderColor(settings.borderColor);
     setTextColor(settings.textColor);
+    setSoftTextColor(settings.softTextColor);
+    setMutedTextColor(settings.mutedTextColor);
+    setSubtleTextColor(settings.subtleTextColor);
     setStoreNameColor(settings.storeNameColor);
     setWhatsappColor(settings.whatsappColor);
     setShowcaseVideoUrl(settings.showcaseVideoUrl);
@@ -718,25 +736,53 @@ export function AdminPage() {
 
   const handleResetThemeColors = () => {
     setAccentColor(DEFAULT_STORE_SETTINGS.accentColor);
+    setOnAccentColor(DEFAULT_STORE_SETTINGS.onAccentColor);
     setBackgroundColor(DEFAULT_STORE_SETTINGS.backgroundColor);
     setSurfaceColor(DEFAULT_STORE_SETTINGS.surfaceColor);
+    setInputBgColor(DEFAULT_STORE_SETTINGS.inputBgColor);
+    setBorderColor(DEFAULT_STORE_SETTINGS.borderColor);
     setTextColor(DEFAULT_STORE_SETTINGS.textColor);
+    setSoftTextColor(DEFAULT_STORE_SETTINGS.softTextColor);
+    setMutedTextColor(DEFAULT_STORE_SETTINGS.mutedTextColor);
+    setSubtleTextColor(DEFAULT_STORE_SETTINGS.subtleTextColor);
     setStoreNameColor(DEFAULT_STORE_SETTINGS.storeNameColor);
     setWhatsappColor(DEFAULT_STORE_SETTINGS.whatsappColor);
   };
 
   const applyLightThemePreset = () => {
-    setBackgroundColor('#FFFFFF');
-    setSurfaceColor('#F4F4F5');
-    setTextColor('#111827');
-    setStoreNameColor('#111827');
+    setBackgroundColor('#F8FAFC');
+    setSurfaceColor('#FFFFFF');
+    setInputBgColor('#FFFFFF');
+    setBorderColor('#CBD5E1');
+    setTextColor('#0F172A');
+    setSoftTextColor('#334155');
+    setMutedTextColor('#475569');
+    setSubtleTextColor('#64748B');
+    setStoreNameColor('#0F172A');
+    setOnAccentColor('#FFFFFF');
   };
 
   const applyDarkThemePreset = () => {
     setBackgroundColor('#0B0C0F');
     setSurfaceColor('#13151A');
+    setInputBgColor('#0B0C0F');
+    setBorderColor('#2A2E37');
     setTextColor('#F3F4F6');
+    setSoftTextColor('#D1D5DB');
+    setMutedTextColor('#9CA3AF');
+    setSubtleTextColor('#6B7280');
     setStoreNameColor('#F3F4F6');
+    setOnAccentColor('#0B0C0F');
+  };
+
+  const handleMatchFontsToCard = () => {
+    const light = isLightHex(sanitizeHexColor(surfaceColor, '#13151A'));
+    setInputBgColor(light ? '#FFFFFF' : '#0B0C0F');
+    setBorderColor(light ? '#CBD5E1' : '#2A2E37');
+    setTextColor(light ? '#0F172A' : '#F3F4F6');
+    setSoftTextColor(light ? '#334155' : '#D1D5DB');
+    setMutedTextColor(light ? '#475569' : '#9CA3AF');
+    setSubtleTextColor(light ? '#64748B' : '#6B7280');
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -756,39 +802,44 @@ export function AdminPage() {
       notify('Showcase video must be an uploaded clip or a URL starting with https://.', 'error');
       return;
     }
-    const validHex = (val: string, fallback: string) =>
-      /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim() : fallback;
+    const validHex = sanitizeHexColor;
 
     setSavingSettings(true);
     try {
       await setDoc(doc(db, 'settings', 'store'), {
-        storeName: clampString(storeName, 80),
-        tagline: clampString(tagline, 160),
+        storeName: sanitizeText(clampString(storeName, 80), 80),
+        tagline: sanitizeText(clampString(tagline, 160), 160),
         whatsappNumber: cleanedWa,
-        currencySymbol: clampString(currencySymbol, 8) || '$',
-        supportEmail: clampString(supportEmail, 120),
+        currencySymbol: sanitizeText(clampString(currencySymbol, 8), 8) || '$',
+        supportEmail: sanitizeText(clampString(supportEmail, 120), 120),
         logoUrl: clampString(cleanLogo, 600),
         logoBox: Boolean(logoBox),
-        heroKicker: clampString(heroKicker, 120),
-        heroHeadline: clampString(heroHeadline, 140),
-        heroSubtitle: clampString(heroSubtitle, 280),
-        heroPrimaryCta: clampString(heroPrimaryCta, 40),
-        heroSecondaryCta: clampString(heroSecondaryCta, 40),
-        categoriesHeading: clampString(categoriesHeading, 100),
-        categoriesSubtitle: clampString(categoriesSubtitle, 200),
-        featuredHeading: clampString(featuredHeading, 100),
-        featuredSubtitle: clampString(featuredSubtitle, 200),
-        processHeading: clampString(processHeading, 100),
-        processSubtitle: clampString(processSubtitle, 240),
+        heroKicker: sanitizeText(clampString(heroKicker, 120), 120),
+        heroHeadline: sanitizeText(clampString(heroHeadline, 140), 140),
+        heroSubtitle: sanitizeText(clampString(heroSubtitle, 280), 280),
+        heroPrimaryCta: sanitizeText(clampString(heroPrimaryCta, 40), 40),
+        heroSecondaryCta: sanitizeText(clampString(heroSecondaryCta, 40), 40),
+        categoriesHeading: sanitizeText(clampString(categoriesHeading, 100), 100),
+        categoriesSubtitle: sanitizeText(clampString(categoriesSubtitle, 200), 200),
+        featuredHeading: sanitizeText(clampString(featuredHeading, 100), 100),
+        featuredSubtitle: sanitizeText(clampString(featuredSubtitle, 200), 200),
+        processHeading: sanitizeText(clampString(processHeading, 100), 100),
+        processSubtitle: sanitizeText(clampString(processSubtitle, 240), 240),
         accentColor: validHex(accentColor, DEFAULT_STORE_SETTINGS.accentColor),
+        onAccentColor: validHex(onAccentColor, DEFAULT_STORE_SETTINGS.onAccentColor),
         backgroundColor: validHex(backgroundColor, DEFAULT_STORE_SETTINGS.backgroundColor),
         surfaceColor: validHex(surfaceColor, DEFAULT_STORE_SETTINGS.surfaceColor),
+        inputBgColor: validHex(inputBgColor, DEFAULT_STORE_SETTINGS.inputBgColor),
+        borderColor: validHex(borderColor, DEFAULT_STORE_SETTINGS.borderColor),
         textColor: validHex(textColor, DEFAULT_STORE_SETTINGS.textColor),
+        softTextColor: validHex(softTextColor, DEFAULT_STORE_SETTINGS.softTextColor),
+        mutedTextColor: validHex(mutedTextColor, DEFAULT_STORE_SETTINGS.mutedTextColor),
+        subtleTextColor: validHex(subtleTextColor, DEFAULT_STORE_SETTINGS.subtleTextColor),
         storeNameColor: validHex(storeNameColor, DEFAULT_STORE_SETTINGS.storeNameColor),
         whatsappColor: validHex(whatsappColor, DEFAULT_STORE_SETTINGS.whatsappColor),
         showcaseVideoUrl: clampString(cleanVideo, 600),
-        showcaseVideoTitle: clampString(showcaseVideoTitle, 120),
-        showcaseVideoSubtitle: clampString(showcaseVideoSubtitle, 240),
+        showcaseVideoTitle: sanitizeText(clampString(showcaseVideoTitle, 120), 120),
+        showcaseVideoSubtitle: sanitizeText(clampString(showcaseVideoSubtitle, 240), 240),
         updatedAt: serverTimestamp(),
       });
       await refreshSettings();
@@ -1865,13 +1916,13 @@ export function AdminPage() {
                 )}
               </div>
 
-              {/* Theme Colors */}
-              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-4">
+              {/* Theme Colors — Fully Unlocked */}
+              <div className="rounded-lg bg-panel border border-line p-4 sm:p-6 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
                   <div>
                     <h2 className="font-display text-lg font-semibold text-ink">Theme Colors</h2>
                     <p className="text-xs text-ink-muted mt-0.5">
-                      Text, borders, cards, and buttons automatically adapt for clear contrast on any background color.
+                      Every background, border, button, and font color is unlocked—your exact choices are always applied without blocking.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1899,35 +1950,149 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {[
-                    { label: 'Accent (all buttons, hovers & UI highlights)', value: accentColor, set: setAccentColor },
-                    { label: 'Store Name Color', value: storeNameColor, set: setStoreNameColor },
-                    { label: 'Page Background', value: backgroundColor, set: setBackgroundColor },
-                    { label: 'Card Surface', value: surfaceColor, set: setSurfaceColor },
-                    { label: 'Primary Text', value: textColor, set: setTextColor },
-                    { label: 'WhatsApp Green', value: whatsappColor, set: setWhatsappColor },
-                  ].map((field) => (
-                    <div key={field.label} className="space-y-1.5">
-                      <label className="block text-xs text-ink-muted">{field.label}</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={/^#[0-9a-fA-F]{6}$/.test(field.value) ? field.value : '#000000'}
-                          onChange={(e) => field.set(e.target.value)}
-                          className="h-10 w-12 rounded border border-line-strong bg-transparent cursor-pointer shrink-0"
-                        />
-                        <input
-                          type="text"
-                          value={field.value}
-                          onChange={(e) => field.set(e.target.value)}
-                          maxLength={7}
-                          className="flex-1 h-10 px-3 text-xs font-mono bg-input border border-line-strong rounded-md text-ink focus:border-accent"
-                        />
+                {/* Live Theme Preview */}
+                {(() => {
+                  const pBg = sanitizeHexColor(backgroundColor, DEFAULT_STORE_SETTINGS.backgroundColor);
+                  const pCard = sanitizeHexColor(surfaceColor, DEFAULT_STORE_SETTINGS.surfaceColor);
+                  const pInput = sanitizeHexColor(inputBgColor, DEFAULT_STORE_SETTINGS.inputBgColor);
+                  const pBorder = sanitizeHexColor(borderColor, DEFAULT_STORE_SETTINGS.borderColor);
+                  const pText = sanitizeHexColor(textColor, DEFAULT_STORE_SETTINGS.textColor);
+                  const pSoft = sanitizeHexColor(softTextColor, DEFAULT_STORE_SETTINGS.softTextColor);
+                  const pMuted = sanitizeHexColor(mutedTextColor, DEFAULT_STORE_SETTINGS.mutedTextColor);
+                  const pSubtle = sanitizeHexColor(subtleTextColor, DEFAULT_STORE_SETTINGS.subtleTextColor);
+                  const pName = sanitizeHexColor(storeNameColor, DEFAULT_STORE_SETTINGS.storeNameColor);
+                  const pAccent = sanitizeHexColor(accentColor, DEFAULT_STORE_SETTINGS.accentColor);
+                  const pOnAccent = sanitizeHexColor(onAccentColor, DEFAULT_STORE_SETTINGS.onAccentColor);
+                  const pWa = sanitizeHexColor(whatsappColor, DEFAULT_STORE_SETTINGS.whatsappColor);
+                  const lowCardContrast = contrastRatio(pCard, pText) < 3.5;
+
+                  return (
+                    <div className="space-y-3">
+                      <div
+                        className="rounded-lg p-4 sm:p-5 border"
+                        style={{ backgroundColor: pBg, borderColor: pBorder }}
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b" style={{ borderColor: pBorder }}>
+                          <span className="font-display text-sm font-semibold" style={{ color: pName }}>
+                            {storeName.trim() || 'Store Name Preview'}
+                          </span>
+                          <span className="text-[11px]" style={{ color: pMuted }}>Live Preview</span>
+                        </div>
+                        <div
+                          className="rounded-md p-4 border space-y-2.5"
+                          style={{ backgroundColor: pCard, borderColor: pBorder }}
+                        >
+                          <p className="font-display text-base font-semibold" style={{ color: pText }}>
+                            Card Heading Example
+                          </p>
+                          <p className="text-xs" style={{ color: pSoft }}>
+                            Secondary body text appears in this color inside cards and listings.
+                          </p>
+                          <p className="text-[11px]" style={{ color: pMuted }}>
+                            Label / muted caption text
+                          </p>
+                          <div
+                            className="h-9 px-3 rounded-md border flex items-center text-xs"
+                            style={{ backgroundColor: pInput, borderColor: pBorder, color: pSubtle }}
+                          >
+                            Input background &amp; placeholder preview
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <span
+                              className="px-3 py-1.5 rounded text-xs font-semibold"
+                              style={{ backgroundColor: pAccent, color: pOnAccent }}
+                            >
+                              Primary Button
+                            </span>
+                            <span
+                              className="px-3 py-1.5 rounded text-xs font-semibold"
+                              style={{ backgroundColor: pWa, color: isLightHex(pWa) ? '#052E16' : '#FFFFFF' }}
+                            >
+                              WhatsApp
+                            </span>
+                            <span className="text-xs font-medium" style={{ color: pAccent }}>
+                              Accent Link
+                            </span>
+                          </div>
+                        </div>
                       </div>
+
+                      {lowCardContrast && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-[var(--status-amber)]/40 bg-[var(--status-amber)]/10 px-3 py-2 text-xs text-[var(--status-amber)]">
+                          <span>
+                            Heads up: your Primary Text color is close to your Card Background color. You can still save it as-is, or adjust it below.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleMatchFontsToCard}
+                            className="shrink-0 font-semibold underline underline-offset-2 cursor-pointer text-left sm:text-right"
+                          >
+                            Match Text to Card
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  );
+                })()}
+
+                {/* Grouped Color Pickers */}
+                {[
+                  {
+                    group: 'Backgrounds & Borders',
+                    fields: [
+                      { label: 'Page Background', value: backgroundColor, set: setBackgroundColor },
+                      { label: 'Card / Panel Background', value: surfaceColor, set: setSurfaceColor },
+                      { label: 'Input Box Background', value: inputBgColor, set: setInputBgColor },
+                      { label: 'Border / Divider Color', value: borderColor, set: setBorderColor },
+                    ],
+                  },
+                  {
+                    group: 'Font Colors',
+                    fields: [
+                      { label: 'Primary Text & Headings', value: textColor, set: setTextColor },
+                      { label: 'Secondary / Body Text', value: softTextColor, set: setSoftTextColor },
+                      { label: 'Muted / Label Text', value: mutedTextColor, set: setMutedTextColor },
+                      { label: 'Subtle / Placeholder Text', value: subtleTextColor, set: setSubtleTextColor },
+                      { label: 'Store Name Color', value: storeNameColor, set: setStoreNameColor },
+                    ],
+                  },
+                  {
+                    group: 'Buttons & Highlights',
+                    fields: [
+                      { label: 'Accent (buttons, hovers & highlights)', value: accentColor, set: setAccentColor },
+                      { label: 'Accent Button Text', value: onAccentColor, set: setOnAccentColor },
+                      { label: 'WhatsApp Button', value: whatsappColor, set: setWhatsappColor },
+                    ],
+                  },
+                ].map((section) => (
+                  <div key={section.group} className="space-y-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                      {section.group}
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {section.fields.map((field) => (
+                        <div key={field.label} className="space-y-1.5">
+                          <label className="block text-xs text-ink-muted">{field.label}</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={/^#[0-9a-fA-F]{6}$/.test(field.value) ? field.value : '#000000'}
+                              onChange={(e) => field.set(e.target.value)}
+                              className="h-10 w-12 rounded border border-line-strong bg-transparent cursor-pointer shrink-0"
+                            />
+                            <input
+                              type="text"
+                              value={field.value}
+                              onChange={(e) => field.set(e.target.value)}
+                              maxLength={7}
+                              className="flex-1 h-10 px-3 text-xs font-mono bg-input border border-line-strong rounded-md text-ink focus:border-accent"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <button

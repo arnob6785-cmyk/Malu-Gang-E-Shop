@@ -2,6 +2,12 @@ import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firest
 import { db } from './firebase';
 import type { MediaItem } from '../types';
 import { clampString } from './validators';
+import {
+  checkActionCooldown,
+  isSafeSvgMarkup,
+  isValidExternalHttpsUrl,
+  sanitizeText,
+} from './security';
 
 export const MAX_MEDIA_ITEMS = 8;
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB raw input (auto-compressed before saving)
@@ -27,7 +33,7 @@ export function getFsMediaId(url: string): string | null {
 export function isAllowedMediaUrl(url: string): boolean {
   const clean = url.trim();
   return (
-    clean.startsWith('https://') ||
+    isValidExternalHttpsUrl(clean) ||
     clean.startsWith('/src/assets/') ||
     clean.startsWith('/assets/') ||
     Boolean(getFsMediaId(clean))
@@ -180,6 +186,10 @@ async function compressImageToDataUrl(
     if (file.size > MAX_SVG_LOGO_BYTES) {
       throw new Error('SVG logo is too large (max 180 KB). Please simplify the SVG or export it as a transparent PNG.');
     }
+    const svgText = await file.text();
+    if (!isSafeSvgMarkup(svgText)) {
+      throw new Error('This SVG contains blocked scripts or active elements. Please upload a clean vector SVG or transparent PNG.');
+    }
     const rawUrl = await readFileAsDataUrl(file);
     const commaIdx = rawUrl.indexOf(',');
     if (commaIdx === -1) throw new Error('Invalid SVG file.');
@@ -300,7 +310,12 @@ export async function uploadProductMedia(params: {
 
   const mediaId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const refUrl = `${FSMEDIA_PREFIX}${mediaId}`;
-  const cleanName = clampString(file.name || (mediaType === 'image' ? 'photo' : 'video'), 120) || 'media';
+  const cleanName =
+    sanitizeText(clampString(file.name || (mediaType === 'image' ? 'photo' : 'video'), 120), 120) || 'media';
+
+  if (checkActionCooldown(`upload_${userId}`, 600) > 0) {
+    await new Promise((r) => setTimeout(r, 600));
+  }
 
   try {
     await setDoc(doc(db, 'media', mediaId), {
@@ -340,32 +355,41 @@ export async function uploadProductMedia(params: {
 export function getVideoEmbedUrl(rawUrl: string): string | null {
   try {
     const url = new URL(rawUrl);
-    const host = url.hostname.replace(/^www\./, '');
+    if (url.protocol !== 'https:') return null;
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
 
     if (host === 'youtube.com' || host === 'm.youtube.com') {
       const watchId = url.searchParams.get('v');
-      if (watchId) return `https://www.youtube.com/embed/${encodeURIComponent(watchId)}`;
+      if (watchId && /^[a-zA-Z0-9_-]{6,20}$/.test(watchId)) {
+        return `https://www.youtube.com/embed/${encodeURIComponent(watchId)}`;
+      }
       const parts = url.pathname.split('/').filter(Boolean);
-      if ((parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') && parts[1]) {
+      if (
+        (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') &&
+        parts[1] &&
+        /^[a-zA-Z0-9_-]{6,20}$/.test(parts[1])
+      ) {
         return `https://www.youtube.com/embed/${encodeURIComponent(parts[1])}`;
       }
     }
 
     if (host === 'youtu.be') {
       const id = url.pathname.replace(/^\//, '').split('/')[0];
-      if (id) return `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
+      if (id && /^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
+        return `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
+      }
     }
 
     if (host === 'vimeo.com') {
       const id = url.pathname.replace(/^\//, '').split('/')[0];
-      if (id && /^\d+$/.test(id)) {
+      if (id && /^\d{4,14}$/.test(id)) {
         return `https://player.vimeo.com/video/${encodeURIComponent(id)}`;
       }
     }
 
     if (host === 'streamable.com') {
       const id = url.pathname.replace(/^\//, '').split('/')[0];
-      if (id && /^[a-zA-Z0-9]+$/.test(id)) {
+      if (id && /^[a-zA-Z0-9]{4,16}$/.test(id)) {
         return `https://streamable.com/e/${encodeURIComponent(id)}`;
       }
     }

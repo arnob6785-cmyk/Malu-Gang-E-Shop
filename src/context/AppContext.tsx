@@ -39,6 +39,13 @@ import {
 } from '../types';
 import { clampString, toDate } from '../lib/validators';
 import { normalizeMediaList } from '../lib/storage';
+import {
+  checkActionCooldown,
+  isLightHex,
+  relativeLuminance,
+  sanitizeHexColor,
+  sanitizeText,
+} from '../lib/security';
 
 interface ToastMessage {
   id: number;
@@ -72,41 +79,7 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
-function safeHex(val: unknown, fallback: string): string {
-  const s = typeof val === 'string' ? val.trim() : '';
-  return HEX_COLOR_RE.test(s) ? s : fallback;
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  return [
-    parseInt(clean.slice(0, 2), 16),
-    parseInt(clean.slice(2, 4), 16),
-    parseInt(clean.slice(4, 6), 16),
-  ];
-}
-
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = hexToRgb(hex).map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(hexA: string, hexB: string): number {
-  const l1 = relativeLuminance(hexA);
-  const l2 = relativeLuminance(hexB);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
-
-function pickReadable(bgHex: string, preferredHex: string, lightFallback = '#F3F4F6', darkFallback = '#111827'): string {
-  if (contrastRatio(bgHex, preferredHex) >= 4.2) return preferredHex;
-  const isLight = relativeLuminance(bgHex) > 0.45;
-  return isLight ? darkFallback : lightFallback;
-}
+const safeHex = sanitizeHexColor;
 
 function mapAuthError(error: unknown): string {
   const code = (error as { code?: string })?.code ?? '';
@@ -176,67 +149,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
   const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
 
-  // Apply admin-editable theme colors live with automatic contrast protection for ANY background
+  // Apply admin-selected theme colors directly without blocking or silently overriding user choices
   useEffect(() => {
     const root = document.documentElement;
     const bg = safeHex(settings.backgroundColor, DEFAULT_STORE_SETTINGS.backgroundColor);
-    const rawSurface = safeHex(settings.surfaceColor, DEFAULT_STORE_SETTINGS.surfaceColor);
-    const requestedText = safeHex(settings.textColor, DEFAULT_STORE_SETTINGS.textColor);
-    const requestedStoreName = safeHex(settings.storeNameColor, DEFAULT_STORE_SETTINGS.storeNameColor);
+    const surface = safeHex(settings.surfaceColor, DEFAULT_STORE_SETTINGS.surfaceColor);
+    const inputBg = safeHex(settings.inputBgColor, DEFAULT_STORE_SETTINGS.inputBgColor);
+    const border = safeHex(settings.borderColor, DEFAULT_STORE_SETTINGS.borderColor);
+    const primaryText = safeHex(settings.textColor, DEFAULT_STORE_SETTINGS.textColor);
+    const softText = safeHex(settings.softTextColor, DEFAULT_STORE_SETTINGS.softTextColor);
+    const mutedText = safeHex(settings.mutedTextColor, DEFAULT_STORE_SETTINGS.mutedTextColor);
+    const subtleText = safeHex(settings.subtleTextColor, DEFAULT_STORE_SETTINGS.subtleTextColor);
+    const storeNameColor = safeHex(settings.storeNameColor, DEFAULT_STORE_SETTINGS.storeNameColor);
     const accent = safeHex(settings.accentColor, DEFAULT_STORE_SETTINGS.accentColor);
+    const onAccent = safeHex(settings.onAccentColor, DEFAULT_STORE_SETTINGS.onAccentColor);
     const wa = safeHex(settings.whatsappColor, DEFAULT_STORE_SETTINGS.whatsappColor);
 
-    const bgIsLight = relativeLuminance(bg) > 0.45;
-    // If admin made page background light while leaving surface at the dark default, soften surface to match
-    const surface =
-      bgIsLight && rawSurface.toLowerCase() === '#13151a'
-        ? '#F4F4F5'
-        : !bgIsLight && rawSurface.toLowerCase() === '#ffffff'
-        ? '#13151A'
-        : rawSurface;
-    const surfaceIsLight = relativeLuminance(surface) > 0.45;
-
-    const effectiveText = pickReadable(bg, requestedText);
-    const effectiveStoreName = pickReadable(bg, requestedStoreName);
-    const onAccent = relativeLuminance(accent) > 0.42 ? '#0B0C0F' : '#FFFFFF';
+    const bgIsLight = isLightHex(bg);
+    const surfaceIsLight = isLightHex(surface);
     const onWhatsapp = relativeLuminance(wa) > 0.42 ? '#052E16' : '#FFFFFF';
-    // Make accent readable when used as text directly on bg (e.g. bright yellow on white gets slightly deepened)
-    const accentText =
-      contrastRatio(bg, accent) >= 2.8
-        ? accent
-        : bgIsLight
-        ? `color-mix(in srgb, ${accent} 70%, black)`
-        : `color-mix(in srgb, ${accent} 80%, white)`;
 
     root.setAttribute('data-theme', bgIsLight ? 'light' : 'dark');
-    root.style.colorScheme = bgIsLight ? 'light' : 'dark';
+    root.style.colorScheme = surfaceIsLight ? 'light' : 'dark';
     root.style.setProperty('--theme-bg', bg);
     root.style.setProperty('--theme-surface', surface);
-    root.style.setProperty(
-      '--theme-input-bg',
-      surfaceIsLight ? '#FFFFFF' : '#0B0C0F'
-    );
-    root.style.setProperty('--theme-text', requestedText);
-    root.style.setProperty('--theme-text-effective', effectiveText);
-    root.style.setProperty('--theme-text-soft', bgIsLight ? '#374151' : '#D1D5DB');
-    root.style.setProperty('--theme-text-muted', bgIsLight ? '#4B5563' : '#9CA3AF');
-    root.style.setProperty('--theme-text-subtle', bgIsLight ? '#6B7280' : '#6B7280');
-    root.style.setProperty(
-      '--theme-border',
-      bgIsLight ? 'rgba(17, 24, 39, 0.12)' : 'rgba(255, 255, 255, 0.08)'
-    );
+    root.style.setProperty('--theme-input-bg', inputBg);
+    root.style.setProperty('--theme-text', primaryText);
+    root.style.setProperty('--theme-text-effective', primaryText);
+    root.style.setProperty('--theme-text-soft', softText);
+    root.style.setProperty('--theme-text-muted', mutedText);
+    root.style.setProperty('--theme-text-subtle', subtleText);
+    root.style.setProperty('--theme-border', border);
     root.style.setProperty(
       '--theme-border-strong',
-      bgIsLight ? 'rgba(17, 24, 39, 0.22)' : 'rgba(255, 255, 255, 0.16)'
+      surfaceIsLight
+        ? `color-mix(in srgb, ${border} 82%, black)`
+        : `color-mix(in srgb, ${border} 78%, white)`
     );
     root.style.setProperty(
       '--theme-hover-bg',
-      bgIsLight ? 'rgba(17, 24, 39, 0.05)' : 'rgba(255, 255, 255, 0.04)'
+      surfaceIsLight ? 'rgba(17, 24, 39, 0.06)' : 'rgba(255, 255, 255, 0.06)'
     );
-    root.style.setProperty('--theme-store-name', requestedStoreName);
-    root.style.setProperty('--theme-store-name-effective', effectiveStoreName);
+    root.style.setProperty('--theme-store-name', storeNameColor);
+    root.style.setProperty('--theme-store-name-effective', storeNameColor);
     root.style.setProperty('--theme-accent', accent);
-    root.style.setProperty('--theme-accent-text', accentText);
+    root.style.setProperty('--theme-accent-text', accent);
     root.style.setProperty(
       '--theme-accent-hover',
       relativeLuminance(accent) > 0.55
@@ -246,16 +203,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--theme-on-accent', onAccent);
     root.style.setProperty('--theme-whatsapp', wa);
     root.style.setProperty('--theme-on-whatsapp', onWhatsapp);
-    root.style.setProperty('--status-amber', bgIsLight ? '#B45309' : '#FBBF24');
-    root.style.setProperty('--status-sky', bgIsLight ? '#0369A1' : '#38BDF8');
-    root.style.setProperty('--status-emerald', bgIsLight ? '#047857' : '#34D399');
-    root.style.setProperty('--status-rose', bgIsLight ? '#BE123C' : '#FB7185');
+    root.style.setProperty('--status-amber', surfaceIsLight ? '#B45309' : '#FBBF24');
+    root.style.setProperty('--status-sky', surfaceIsLight ? '#0369A1' : '#38BDF8');
+    root.style.setProperty('--status-emerald', surfaceIsLight ? '#047857' : '#34D399');
+    root.style.setProperty('--status-rose', surfaceIsLight ? '#BE123C' : '#FB7185');
   }, [
     settings.backgroundColor,
     settings.surfaceColor,
+    settings.inputBgColor,
+    settings.borderColor,
     settings.textColor,
+    settings.softTextColor,
+    settings.mutedTextColor,
+    settings.subtleTextColor,
     settings.storeNameColor,
     settings.accentColor,
+    settings.onAccentColor,
     settings.whatsappColor,
   ]);
 
@@ -266,12 +229,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const d = snap.data();
         const loadedLogoUrl =
           typeof d.logoUrl === 'string' && d.logoUrl.trim() ? d.logoUrl.trim() : DEFAULT_STORE_SETTINGS.logoUrl;
+        const loadedBg = safeHex(d.backgroundColor, DEFAULT_STORE_SETTINGS.backgroundColor);
+        const loadedSurface = safeHex(d.surfaceColor, DEFAULT_STORE_SETTINGS.surfaceColor);
+        const loadedAccent = safeHex(d.accentColor, DEFAULT_STORE_SETTINGS.accentColor);
+        const surfaceIsLight = isLightHex(loadedSurface);
+
         setSettings({
-          storeName: typeof d.storeName === 'string' ? d.storeName : DEFAULT_STORE_SETTINGS.storeName,
-          tagline: String(d.tagline || DEFAULT_STORE_SETTINGS.tagline),
-          whatsappNumber: String(d.whatsappNumber || DEFAULT_STORE_SETTINGS.whatsappNumber),
-          currencySymbol: String(d.currencySymbol || DEFAULT_STORE_SETTINGS.currencySymbol),
-          supportEmail: String(d.supportEmail || DEFAULT_STORE_SETTINGS.supportEmail),
+          storeName: typeof d.storeName === 'string' ? sanitizeText(d.storeName, 80) : DEFAULT_STORE_SETTINGS.storeName,
+          tagline: sanitizeText(String(d.tagline || DEFAULT_STORE_SETTINGS.tagline), 160),
+          whatsappNumber: String(d.whatsappNumber || DEFAULT_STORE_SETTINGS.whatsappNumber).replace(/\D/g, ''),
+          currencySymbol: sanitizeText(String(d.currencySymbol || DEFAULT_STORE_SETTINGS.currencySymbol), 8),
+          supportEmail: sanitizeText(String(d.supportEmail || DEFAULT_STORE_SETTINGS.supportEmail), 120),
           logoUrl: loadedLogoUrl,
           logoBox:
             typeof d.logoBox === 'boolean'
@@ -288,11 +256,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           featuredSubtitle: typeof d.featuredSubtitle === 'string' && d.featuredSubtitle.trim() ? d.featuredSubtitle : DEFAULT_STORE_SETTINGS.featuredSubtitle,
           processHeading: typeof d.processHeading === 'string' && d.processHeading.trim() ? d.processHeading : DEFAULT_STORE_SETTINGS.processHeading,
           processSubtitle: typeof d.processSubtitle === 'string' && d.processSubtitle.trim() ? d.processSubtitle : DEFAULT_STORE_SETTINGS.processSubtitle,
-          accentColor: safeHex(d.accentColor, DEFAULT_STORE_SETTINGS.accentColor),
-          backgroundColor: safeHex(d.backgroundColor, DEFAULT_STORE_SETTINGS.backgroundColor),
-          surfaceColor: safeHex(d.surfaceColor, DEFAULT_STORE_SETTINGS.surfaceColor),
-          textColor: safeHex(d.textColor, DEFAULT_STORE_SETTINGS.textColor),
-          storeNameColor: safeHex(d.storeNameColor, DEFAULT_STORE_SETTINGS.storeNameColor),
+          accentColor: loadedAccent,
+          onAccentColor: safeHex(
+            d.onAccentColor,
+            relativeLuminance(loadedAccent) > 0.42 ? '#0B0C0F' : '#FFFFFF'
+          ),
+          backgroundColor: loadedBg,
+          surfaceColor: loadedSurface,
+          inputBgColor: safeHex(d.inputBgColor, surfaceIsLight ? '#FFFFFF' : '#0B0C0F'),
+          borderColor: safeHex(d.borderColor, surfaceIsLight ? '#D1D5DB' : '#2A2E37'),
+          textColor: safeHex(d.textColor, surfaceIsLight ? '#111827' : '#F3F4F6'),
+          softTextColor: safeHex(d.softTextColor, surfaceIsLight ? '#374151' : '#D1D5DB'),
+          mutedTextColor: safeHex(d.mutedTextColor, surfaceIsLight ? '#4B5563' : '#9CA3AF'),
+          subtleTextColor: safeHex(d.subtleTextColor, surfaceIsLight ? '#6B7280' : '#6B7280'),
+          storeNameColor: safeHex(d.storeNameColor, isLightHex(loadedBg) ? '#111827' : '#F3F4F6'),
           whatsappColor: safeHex(d.whatsappColor, DEFAULT_STORE_SETTINGS.whatsappColor),
           showcaseVideoUrl: typeof d.showcaseVideoUrl === 'string' ? d.showcaseVideoUrl.trim() : '',
           showcaseVideoTitle: typeof d.showcaseVideoTitle === 'string' ? d.showcaseVideoTitle : '',
@@ -398,6 +375,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
+      if (checkActionCooldown('auth_signin', 1500) > 0) {
+        throw new Error('Please wait a moment before trying again.');
+      }
       try {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         setAuthModalOpen(false);
@@ -415,10 +395,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signUpWithEmail = useCallback(
     async (name: string, email: string, password: string) => {
+      if (checkActionCooldown('auth_signup', 2500) > 0) {
+        throw new Error('Please wait a moment before trying again.');
+      }
       try {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        if (name.trim()) {
-          await updateProfile(cred.user, { displayName: clampString(name, 80) });
+        const cleanName = sanitizeText(clampString(name, 80), 80);
+        if (cleanName) {
+          await updateProfile(cred.user, { displayName: cleanName });
         }
         try {
           await sendEmailVerification(cred.user);
@@ -435,6 +419,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetPassword = useCallback(async (email: string) => {
+    if (checkActionCooldown('auth_reset', 5000) > 0) {
+      throw new Error('Please wait a few seconds before requesting another reset link.');
+    }
     try {
       await sendPasswordResetEmail(auth, email.trim());
     } catch (error) {
